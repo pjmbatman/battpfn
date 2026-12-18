@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<!-- Fig. 2 Physics-informed prior. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. 2 Physics-informed prior.</title>
+<style>
+ body{margin:0;padding:16px;background:#fff;font-family:"Liberation Sans",Arial,sans-serif}
+ #wrap{position:relative;width:171mm}
+ #fig svg{width:171mm;height:auto;display:block}
+ #check{font:11px monospace;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="wrap"><div id="fig"></div></div><pre id="check"></pre>
+<script type="module">
+import * as THREE from "../common/vendor/three.module.min.js";
+
+const W = 171, DYC = 3.9, H = +(104.2 + DYC).toFixed(2);
+const PT = 0.3528;
+const SB = -11.9, CSH = 0;
+const BX = x => 110.6 + SB + (x-102.2)*0.912;
+const BX0 = 110.6 + SB;
+const LW = { axis:0.5*PT, thin:0.75*PT };
+const FONT = '"Liberation Sans", Arial, sans-serif';
+const C = { pfn:'#1F5EAD', ink:'#1a1a1a', rail:'#33383d', age:'#a8682f', ec:'#45658f', plate:'#5b636c',
+  fam:{NMC:'#2F6DB5',NCA:'#2BA37A',LFP:'#C8962E',LCO:'#B5539A',NaPE:'#E0662F'} };
+
+const D = await fetch('figdata.json').then(r => r.json());
+const CYC = await fetch('cycle.json').then(r => r.json());
+const PC = await fetch('panel_c.json').then(r => r.json());
+
+let defs = '', out = '', imgs = '', under = '';
+const OBST = [];
+const obst = (id,x0,y0,x1,y1) => OBST.push({id,x0,y0,x1,y1});
+const f = v => (+v).toFixed(3).replace(/\.?0+$/,'');
+function rich(s, size){
+  let o=''; const re=/(\$[^$]+\$|~[^~]+~|\^[^^]+\^|\*[^*]+\*|\|)/g; let pend=0;
+  const seg=(txt,attrs='')=>{ const dy=pend?` dy="${f(pend)}"`:''; pend=0; return `<tspan${dy}${attrs}>${txt}</tspan>`; };
+  for(const p of s.split(re)){ if(!p) continue; const inner=p.slice(1,-1);
+    if(p[0]==='$') o+=seg(inner,' font-style="italic"');
+    else if(p[0]==='~'){ const sz=Math.max(7,size*0.74), d=size*0.24*PT; pend+=d; o+=seg(rich(inner,sz),` font-size="${f(sz*PT)}"`); pend-=d; }
+    else if(p[0]==='^'){ const sz=Math.max(7,size*0.74), d=-size*0.33*PT; pend+=d; o+=seg(rich(inner,sz),` font-size="${f(sz*PT)}"`); pend-=d; }
+    else if(p[0]==='*') o+=seg(inner,' font-weight="bold"');
+    else o+=seg(p); }
+  return o;
+}
+function T(x,y,s,{size=7,anchor='start',rot=0,cls=''}={}){
+  const tr = rot?` transform="rotate(${rot} ${f(x)} ${f(y)})"`:'';
+  return `<text${cls?` class="${cls}"`:''} x="${f(x)}" y="${f(y)}" font-size="${f(size*PT)}" text-anchor="${anchor}" fill="#000"${tr}>${rich(s,size)}</text>`;
+}
+function TM(x,y,lines,{size=7,anchor='start',lh=2.75}={}){
+  return `<text x="${f(x)}" y="${f(y)}" font-size="${f(size*PT)}" text-anchor="${anchor}" fill="#000">` +
+    lines.map((l,i)=>`<tspan x="${f(x)}"${i?` dy="${f(lh)}"`:''}>${rich(l,size)}</tspan>`).join('') + `</text>`;
+}
+const head = c => `<path d="M0,0 L7,3 L0,6 L1.6,3 Z" fill="${c}"/>`;
+const mk={}; function mkId(col,s=1){ const k=col+s; if(!mk[k]){ mk[k]='am'+Object.keys(mk).length; defs+=`<marker id="${mk[k]}" viewBox="0 0 7 6" refX="6" refY="3" markerWidth="${f(2.1*s)}" markerHeight="${f(1.8*s)}" orient="auto" markerUnits="userSpaceOnUse">${head(col)}</marker>`; } return mk[k]; }
+function arrow(d,{col=C.rail,w=0.75*PT,dash='',s=1,cls='arr'}={}){
+  return `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${dash?` stroke-dasharray="${dash}"`:''} marker-end="url(#${mkId(col,s)})"/>`; }
+const line = (d,{col=C.rail,w=0.75*PT,dash='',cls='arr'}={}) => `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${dash?` stroke-dasharray="${dash}"`:''}/>`;
+const dot = (x,y,r=0.36,col=C.rail) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}"/>`;
+function lin(d0,d1,r0,r1){ return v => r0+(v-d0)/(d1-d0)*(r1-r0); }
+function path(xs,ys,sx,sy){ return xs.map((x,i)=>`${i?'L':'M'}${f(sx(x))},${f(sy(ys[i]))}`).join(''); }
+const PANEL = (x,y,L,t) => `<text x="${f(x)}" y="${f(y)}" font-size="${f(9*PT)}" fill="#000"><tspan font-weight="bold">${L}</tspan><tspan dx="${f(1.6)}" font-size="${f(8*PT)}" font-weight="bold">${t}</tspan></text>`;
+const axis = (x0,y0,x1,y1,col='#000') => `<path d="M${f(x0)},${f(y0)}V${f(y1)}H${f(x1)}" fill="none" stroke="${col}" stroke-width="${f(LW.axis)}"/>`;
+
+const DPI = 600, EL = 40*Math.PI/180, sE = Math.sin(EL), cE = Math.cos(EL);
+const zFor = (yS, Y) => (yS + Y*cE)/sE;
+const PXW = Math.round(W/25.4*DPI), PXH = Math.round(H/25.4*DPI);
+const canvas = document.createElement("canvas"); canvas.width = PXW; canvas.height = PXH;
+const rnd = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, preserveDrawingBuffer:true});
+rnd.setPixelRatio(1); rnd.setSize(PXW, PXH, false);
+rnd.outputColorSpace = THREE.SRGBColorSpace; rnd.toneMapping = THREE.NeutralToneMapping; rnd.toneMappingExposure = 1.0;
+rnd.shadowMap.enabled = true; rnd.shadowMap.type = THREE.PCFSoftShadowMap; rnd.setClearColor(0xffffff, 0);
+const S = new THREE.Scene();
+{
+  const es = new THREE.Scene();
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(50,48,24), new THREE.ShaderMaterial({side:THREE.BackSide,
+    vertexShader:"varying vec3 p; void main(){p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:"varying vec3 p; void main(){float t=clamp(p.y*0.5+0.5,0.,1.); vec3 c=mix(vec3(0.66,0.68,0.72),vec3(1.0),smoothstep(0.25,0.95,t)); gl_FragColor=vec4(c,1.);}"})));
+  const box=(w,h,pos,I)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(I,I,I),side:THREE.DoubleSide})); m.position.copy(pos); m.lookAt(0,0,0); es.add(m);};
+  box(30,18,new THREE.Vector3(-20,30,20),2.4); box(20,30,new THREE.Vector3(30,10,-10),1.2);
+  S.environment = new THREE.PMREMGenerator(rnd).fromScene(es,0.04).texture; S.environmentIntensity = 0.55;
+}
+const Zc = (H/2)/sE, TGT = new THREE.Vector3(W/2, 0, Zc);
+const cam = new THREE.OrthographicCamera(-W/2, W/2, H/2, -H/2, 1, 2000);
+cam.position.set(W/2, 600*sE, Zc + 600*cE); cam.lookAt(TGT); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+{
+  const key = new THREE.DirectionalLight(0xffffff, 1.55);
+  key.position.set(TGT.x-60, 260, TGT.z+170); key.target.position.copy(TGT);
+  key.castShadow = true; key.shadow.mapSize.set(4096,4096); key.shadow.radius = 14; key.shadow.blurSamples = 32; key.shadow.bias = -0.0003;
+  const s = key.shadow.camera; s.left=-140; s.right=140; s.top=140; s.bottom=-140; s.near=10; s.far=500;
+  S.add(key, key.target);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(TGT.x+120, 60, TGT.z+60); fill.target.position.copy(TGT); S.add(fill, fill.target);
+  S.add(new THREE.HemisphereLight(0xffffff, 0xb9c1cc, 0.55));
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(800,800), new THREE.ShadowMaterial({opacity:0.12}));
+  g.rotation.x = -Math.PI/2; g.position.set(W/2,0,Zc); g.receiveShadow = true; S.add(g);
+}
+const MAT = (hex, o={}) => new THREE.MeshPhysicalMaterial(Object.assign({color:new THREE.Color(hex), roughness:0.52, metalness:0, clearcoat:0.12, clearcoatRoughness:0.45}, o));
+const M = {
+  white: MAT("#f3f4f6"), light: MAT("#d3d8de"), dark: MAT("#4b535d",{roughness:0.48}),
+  blue: MAT(C.pfn,{roughness:0.42, clearcoat:0.2}),
+  k1: MAT('#d9dde2'), zt: MAT('#d6b89c'), xt: MAT('#a9b8cb')
+};
+function rbox(w,h,d,r){
+  r = Math.min(r, w/2-1e-3, d/2-1e-3);
+  const s = new THREE.Shape(), x=-w/2+r, y=-d/2+r, Wd=w-2*r, Dd=d-2*r;
+  s.moveTo(x,y-r); s.lineTo(x+Wd,y-r); s.quadraticCurveTo(x+Wd+r,y-r,x+Wd+r,y); s.lineTo(x+Wd+r,y+Dd);
+  s.quadraticCurveTo(x+Wd+r,y+Dd+r,x+Wd,y+Dd+r); s.lineTo(x,y+Dd+r); s.quadraticCurveTo(x-r,y+Dd+r,x-r,y+Dd); s.lineTo(x-r,y);
+  s.quadraticCurveTo(x-r,y-r,x,y-r);
+  const bev = Math.min(r*0.7, h*0.42);
+  const g = new THREE.ExtrudeGeometry(s,{depth:Math.max(1e-3,h-2*bev), bevelEnabled:true, bevelThickness:bev, bevelSize:bev*0.85, bevelSegments:5, curveSegments:10});
+  g.rotateX(-Math.PI/2); g.translate(0,-(h-2*bev)/2,0); g.computeVertexNormals();
+  return g;
+}
+function mesh(geo, mat, x, y, z){ const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; S.add(m); return m; }
+const SPH = new THREE.SphereGeometry(1,64,40);
+function ball(cx, cy, r, mat, id='ball'){ const yb = cy + r*cE; const m = mesh(SPH, mat, cx, r, zFor(yb, 0)); m.scale.setScalar(r); obst(id, cx-r*0.9, cy-r*0.9, cx+r*0.9, cy+r*0.9); return [cx,cy]; }
+function slab(x0, y0, x1, y1, h, hex, r=2.0){
+  const Dz = (y1-y0)/sE, zf = zFor(y1, h);
+  const m = mesh(rbox(x1-x0, h, Dz, r), MAT(hex, {roughness:0.62, clearcoat:0.05}), (x0+x1)/2, h/2, zf - Dz/2);
+  m.castShadow = true; m.receiveShadow = true;
+  return h;
+}
+function cyl(cx, yb, r, h, col){
+  const fl = r*0.14, prof = [new THREE.Vector2(0.0001,0)];
+  for(let i=0;i<=8;i++){const a=-Math.PI/2+i/8*Math.PI/2; prof.push(new THREE.Vector2(r-fl+fl*Math.cos(a), fl+fl*Math.sin(a)));}
+  for(let i=0;i<=8;i++){const a=i/8*Math.PI/2; prof.push(new THREE.Vector2(r-fl+fl*Math.cos(a), h-fl+fl*Math.sin(a)));}
+  prof.push(new THREE.Vector2(0.0001,h));
+  const z = zFor(yb,0) - r;
+  mesh(new THREE.LatheGeometry(prof,96), MAT(col,{roughness:0.45, clearcoat:0.25}), cx, 0, z);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r*0.36, r*0.4, h*0.05, 48), MAT("#d6dadf",{roughness:0.35}));
+  cap.position.set(cx, h+h*0.022, z); cap.castShadow = true; S.add(cap);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r*0.8, r*0.035, 12, 96), MAT("#c3c8cf",{roughness:0.4}));
+  ring.rotation.x = Math.PI/2; ring.position.set(cx, h-0.02, z); S.add(ring);
+  obst('cyl', cx-r, yb-h*cE-2*r*sE, cx+r, yb);
+}
+function selfLoop(c, r, angDeg, L, {col='#4b535d', w=0.22, s=0.55, cls='dag'}={}){
+  const a = angDeg*Math.PI/180, R = r + 0.3, sp = 0.55;
+  const p0 = [c[0]+R*Math.cos(a-sp), c[1]+R*Math.sin(a-sp)], p1 = [c[0]+(R+0.35)*Math.cos(a+sp), c[1]+(R+0.35)*Math.sin(a+sp)];
+  const c0 = [p0[0]+L*Math.cos(a-0.45), p0[1]+L*Math.sin(a-0.45)], c1 = [p1[0]+L*Math.cos(a+0.45), p1[1]+L*Math.sin(a+0.45)];
+  return arrow(`M${f(p0[0])},${f(p0[1])} C${f(c0[0])},${f(c0[1])} ${f(c1[0])},${f(c1[1])} ${f(p1[0])},${f(p1[1])}`, {col, w, s, cls});
+}
+function edge(a, b, ra, rb, {col='#4b535d', w=0.22, s=0.55, bend=0, cls='dag'}={}){
+  const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy);
+  const s0=[a[0]+dx/L*(ra+0.3), a[1]+dy/L*(ra+0.3)], s1=[b[0]-dx/L*(rb+0.35), b[1]-dy/L*(rb+0.35)];
+  if(!bend) return arrow(`M${f(s0[0])},${f(s0[1])} L${f(s1[0])},${f(s1[1])}`, {col, w, s, cls});
+  const mx=(a[0]+b[0])/2 - dy/L*bend, my=(a[1]+b[1])/2 + dx/L*bend;
+  const ua=[mx-a[0], my-a[1]], la=Math.hypot(...ua), ub=[mx-b[0], my-b[1]], lb=Math.hypot(...ub);
+  const t0=[a[0]+ua[0]/la*(ra+0.3), a[1]+ua[1]/la*(ra+0.3)], t1=[b[0]+ub[0]/lb*(rb+0.35), b[1]+ub[1]/lb*(rb+0.35)];
+  return arrow(`M${f(t0[0])},${f(t0[1])} Q${f(mx)},${f(my)} ${f(t1[0])},${f(t1[1])}`, {col, w, s, cls});
+}
+
+out += PANEL(1.2, 4.3, 'a', 'Physics-informed causal structure');
+const RS = 1.1, RN = 2.0, GREY = '#9aa1a9';
+const MCTX = document.createElement('canvas').getContext('2d');
+function tw(s, size=7, bold=false){ MCTX.font = `${bold?'bold ':''}100px "Liberation Sans"`; return MCTX.measureText(s).width/100*size*PT; }
+
+const ECY = 37.8;
+const SETS = [
+  {x0:0.8,  x1:69.8, b:30.4, g0:'#f3f5f7', g1:'#e6e9ed', st:'#c9cfd6'},
+  {x0:12.2, x1:69.0, b:23.8, g0:'#eef1f4', g1:'#e0e5ea', st:'#c3cad2'},
+  {x0:23.2, x1:68.2, b:18.2, g0:'#e9edf2', g1:'#dae0e8', st:'#bcc4ce'},
+  {x0:33.4, x1:67.4, b:13.2, cy:38.6, g0:'#e9eff7', g1:'#d6e0ee', st:'#7f9cc4'},
+];
+function epath(s, i=0){ const cx=(s.x0+s.x1)/2, a=(s.x1-s.x0)/2-i, b=s.b-i, cy=s.cy||ECY;
+  return `M${f(cx-a)},${f(cy)}A${f(a)},${f(b)} 0 1 1 ${f(cx+a)},${f(cy)}A${f(a)},${f(b)} 0 1 1 ${f(cx-a)},${f(cy)}Z`; }
+const PL = { task:[71.4,7.2,98.0,67.6], cell:[72.8,19.4,96.8,66.2] };
+SETS.forEach((s,k) => {
+  defs += `<linearGradient id="sg${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${s.g0}"/><stop offset="1" stop-color="${s.g1}"/></linearGradient>`;
+  under += `<path class="set" d="${epath(s)}" fill="url(#sg${k})" stroke="${s.st}" stroke-width="${k===3?0.3:0.2}"/>`;
+  under += `<path d="${epath(s, 0.4)}" fill="none" stroke="#fff" stroke-opacity="0.85" stroke-width="0.3"/>`;
+});
+under += `<path d="M65.8,31.2 C69.0,28.4 70.6,7.6 ${f(PL.task[0])},${f(PL.task[1]+0.4)} L${f(PL.task[0])},${f(PL.task[3]-0.4)} C70.6,68.0 69.0,48.8 65.8,46.0 Z" fill="#c6d4e7" fill-opacity="0.6"/>`;
+
+out += T(24.6, 12.0, 'space of SCMs');
+out += T(32.2, 18.0, 'causal order');
+out += T(37.7, 24.0, 'state dynamics');
+{
+  const word = 'physical mechanisms';
+  const w = tw(word, 7, false) + 1.0 + 2.3;
+  const xStart = 50.4 - w/2;
+  out += T(xStart, 33.6, word);
+  const x0 = xStart + tw(word, 7, false) + 1.0;
+  out += `<path d="M${f(x0)},${f(33.6-0.9)} l0.7,0.8 l1.45,-1.85" fill="none" stroke="${C.pfn}" stroke-width="0.42" stroke-linecap="round" stroke-linejoin="round"/>`;
+  obst('check', x0-0.2, 33.6-2.2, x0+2.3, 33.6+0.1);
+}
+
+{
+  const G = [
+    { c:[9.0,27.0], n:[[-2.8,-2.5],[2.8,-2.8],[-2.5,2.8],[2.8,2.5]], e:[[0,1],[0,2],[1,3],[2,3],[0,3]] },
+    { c:[6.8,38.0],  n:[[-0.2,-4.0],[-3.4,-1.2],[3.4,-1.4],[-2.4,3.3],[2.6,3.5]], e:[[0,1],[0,2],[1,2],[1,3],[2,4],[3,4],[1,4]] },
+    { c:[9.2,49.0], n:[[-2.8,-2.8],[2.8,-2.8],[-0.3,0.3],[2.8,2.8]], e:[[0,2],[1,2],[2,3],[1,3]] },
+  ];
+  G.forEach(g => { const P = g.n.map(p => [g.c[0]+0.85*p[0], g.c[1]+p[1]]);
+    P.forEach(p => ball(p[0], p[1], RS, M.k1, 'dag'));
+    g.e.forEach(([i,j],q) => out += edge(P[i], P[j], RS, RS, {col:GREY, w:0.26, s:0.62, bend:q%3===1?0.7:0})); });
+}
+
+const RL = 1.12;
+const MR = MAT('#c9d3e0', {roughness:0.5, clearcoat:0.15});
+const Egray = (a,b,bend=0) => edge(a, b, RL, RL, {col:GREY, w:0.26, s:0.62, bend});
+
+{
+  const c = [18.3, 38.0], dy = 5.0;
+  const e1 = [c[0]-2.4, c[1]-dy], e2 = [c[0]+2.4, c[1]-dy], z = [c[0], c[1]], x = [c[0], c[1]+dy];
+  [e1, e2].forEach(p => ball(...p, RL, M.white, 'dag'));
+  ball(...z, RL, M.zt, 'dag');
+  ball(...x, RL, M.xt, 'dag');
+  out += Egray(e1, z) + Egray(e2, z) + Egray(z, x);
+}
+{
+  const z = [28.4, 39.6], x = [28.4, 45.0], e1 = [26.6, 34.6], e2 = [30.2, 34.6];
+  [e1, e2].forEach(p => ball(...p, RL, M.white, 'dag'));
+  ball(...z, RL, M.zt, 'dag'); ball(...x, RL, M.xt, 'dag');
+  out += Egray(e1, z) + Egray(e2, z) + Egray(z, x) + selfLoop(z, RL, 0, 2.6, {col:GREY, w:0.26, s:0.62});
+}
+{
+  const r3 = RL, z = [51.0, 40.0], ph = [51.0, 35.6], ep = [46.8, 37.0], q = [51.0, 44.8], u = [46.6, 44.8], x = [51.0, 49.2];
+  [ph, ep, u].forEach(p => ball(...p, r3, M.white, 'dag'));
+  ball(...z, r3, M.zt, 'dag'); ball(...q, r3, MR, 'dag'); ball(...x, r3, M.xt, 'dag');
+  out += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${f(r3+0.3)}" fill="none" stroke="#5b6f8a" stroke-width="0.16" stroke-dasharray="0.45 0.3"/>`;
+  const EXm = {col:'#555d66', w:0.24, s:0.56}, EFm = {col:C.age, w:0.34, s:0.64}, EGm = {col:C.ec, w:0.32, s:0.62};
+  out += edge(ph, z, r3, r3, EXm) + edge(ep, z, r3, r3, EXm);
+  out += edge(z, q, r3, r3, EXm) + edge(u, q, r3, r3, EXm) + edge(q, x, r3, r3, EXm);
+  out += selfLoop(z, r3, -55, 2.3, EXm) + edge(q, z, r3, r3, {...EXm, bend: -3.0});
+}
+
+const plate = (b, r) => `<rect class="plate" x="${f(b[0])}" y="${f(b[1])}" width="${f(b[2]-b[0])}" height="${f(b[3]-b[1])}" rx="${f(r)}" fill="none" stroke="#b9bfc6" stroke-width="0.24"/>`;
+const CH = 1.65, CHH = 0.85;
+function chip(c, mat, lab, id, Y0=0){
+  const y0 = c[1]-CH, y1 = c[1]+CH-CHH*cE, Dz = (y1-y0)/sE, zf = zFor(y1, Y0+CHH);
+  mesh(rbox(2*CH, CHH, Dz, 0.72), mat, c[0], Y0+CHH/2, zf-Dz/2);
+  obst(id, c[0]-CH, c[1]-CH, c[0]+CH, c[1]+CH);
+  return T(c[0]-0.1, (y0+y1)/2+(lab==='f'?0.95:0.60), `$${lab}$`, {anchor:'middle', size:7.8, cls:'on'});
+}
+const MF = MAT('#d9bb9e', {roughness:0.5, clearcoat:0.15}), MG = MAT('#aebdd0', {roughness:0.5, clearcoat:0.15});
+const onBall = (c, s, dy=0.75, size=7) => T(c[0]-0.05, c[1]+dy, s, {anchor:'middle', size, cls:'on'});
+under += `<rect x="${f(PL.task[0])}" y="${f(PL.task[1])}" width="${f(PL.task[2]-PL.task[0])}" height="${f(PL.task[3]-PL.task[1])}" rx="2.2" fill="#fff"/>`;
+out += plate(PL.task, 2.2) + plate(PL.cell, 1.9);
+out += T(PL.task[2]-1.2, PL.task[1]+3.3, 'cell design', {anchor:'end'});
+out += T(PL.cell[2]-1.2, PL.cell[3]-1.4, 'cell $i$', {anchor:'end'});
+
+{ const y=71.3, kx=27.2; ball(kx, y, 1.05, M.white, 'k1'); out += T(kx+1.7, y+0.9, 'exogenous');
+  ball(kx+15.8, y, 1.05, M.zt, 'k2'); ball(kx+18.3, y, 1.05, M.xt, 'k3'); out += T(kx+20.0, y+0.9, 'endogenous');
+  ball(kx+36.8, y, 1.05, MR, 'k4'); out += `<circle cx="${f(kx+36.8)}" cy="${f(y)}" r="1.38" fill="none" stroke="#5b6f8a" stroke-width="0.2" stroke-dasharray="0.55 0.35"/>`; out += T(kx+38.6, y+0.9, 'latent'); }
+
+const TX = PL.task[0];
+const RG = 2.75;
+const N = { phi:[86.4, 14.8], eps:[78.0, 25.8], z0:[86.4, 33.0], r0:[86.4, 50.8], u0:[77.4, 50.8], x0:[86.4, 60.8] };
+['phi','eps','u0'].forEach(k => ball(...N[k], RG, M.white, k));
+ball(...N.z0, RG, M.zt, 'z0'); ball(...N.r0, RG, MR, 'r0'); ball(...N.x0, RG, M.xt, 'x0');
+const LAT = (c, r) => `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="${f(r+0.35)}" fill="none" stroke="#5b6f8a" stroke-width="0.2" stroke-dasharray="0.55 0.35"/>`;
+out += LAT(N.r0, RG);
+out += onBall(N.phi, '$φ$', 1.0, 8) + onBall(N.eps, '$ε$~$i$~', 0.8, 8);
+out += onBall(N.z0, '$z$~$i$,$n$~', 0.7, 8) + onBall(N.r0, '$r$~$i$,$n$~', 0.55, 8);
+out += onBall(N.x0, '$x$~$i$,$n$~', 0.7, 8) + onBall(N.u0, '$u$~$i$,$n$~', 0.7, 8);
+const EX = {col:'#555d66', w:0.26, s:0.62}, EF = {col:C.age, w:0.34, s:0.72}, EG = {col:C.ec, w:0.32, s:0.70};
+out += edge(N.phi, N.z0, RG, RG, EX) + edge(N.eps, N.z0, RG, RG, EX);
+out += edge(N.z0, N.r0, RG, RG, EX) + edge(N.u0, N.r0, RG, RG, EX);
+out += edge(N.r0, N.x0, RG, RG, EX);
+out += selfLoop(N.z0, RG, -50, 4.2, EX) + edge(N.r0, N.z0, RG, RG, {...EX, bend: -6.0});
+const ZL = (c, xe, col) => `<path class="lead" d="M${f(c[0]+RG+0.5)},${f(c[1])} H${f(xe)}" fill="none" stroke="${col}" stroke-width="0.3" stroke-dasharray="0.9 0.6"/>` +
+  `<circle cx="${f(xe)}" cy="${f(c[1])}" r="0.45" fill="${col}"/>`;
+out += ZL(N.z0, BX(103.0), C.age) + ZL(N.r0, BX(103.0), C.ec);
+
+out += PANEL(BX0, 4.3, 'b', 'Mechanistic modelling');
+const FC = [BX(103.0), 23.4, BX(159.6)-CSH, 42.6], GC = [BX(103.0), 48.6, BX(159.6)-CSH, 69.4], SLH = 1.1;
+const E = GC[2], XB = E+2.4, OX = E+4.2, BRKX = OX+3.4, RX0n = BRKX+1.5, RX1n = W-0.75;
+slab(...FC, SLH, '#f1e5d8'); slab(...GC, SLH, '#e2e9f2');
+const IY0 = 10.6, IY1 = 18.6, RAIL = 21.0;
+const INP = [ {x0:BX(104.2), x1:BX(122.6), lab:'cell design $φ$'}, {x0:BX(128.4)-1.6, x1:BX(149.6)-1.6, lab:'manufacturing variation $ε$~$i$~'}, {x0:E+2.4, x1:RX1n, lab:'protocol $u$~$i$,$n$~'} ];
+INP.forEach(p => out += T(p.x0, 8.9, p.lab));
+{
+  const p = INP[0], X = lin(0,1,p.x0+0.3,p.x1), Y = lin(0,4.6,IY1,IY0);
+  out += axis(p.x0, IY0, p.x1, IY1);
+  D.ocp.forEach(o=>{ const keep = o.s.map((s,i)=>[s,o.U[i]]).filter(q=>q[1]<=4.55 && q[1]>=0.02);
+    const col = o.electrode==='pos' ? C.fam[o.family] : '#8a9299';
+    out += `<path d="${keep.map((q,i)=>`${i?'L':'M'}${f(X(q[0]))},${f(Y(q[1]))}`).join('')}" fill="none" stroke="${col}" stroke-width="0.24" stroke-opacity="${o.electrode==='pos'?0.9:0.7}" stroke-linejoin="round"/>`; });
+}
+{
+  const p = INP[1], X=lin(0,2.6,p.x0+0.3,p.x1), sig=0.28, pdf=v=>Math.exp(-Math.pow(Math.log(v),2)/(2*sig*sig))/(v*sig*Math.sqrt(2*Math.PI));
+  const Y=lin(0,1.65,IY1,IY0+0.2), xs=[...Array(90)].map((_,i)=>0.25+i*(2.3/89));
+  out += axis(p.x0, IY0, p.x1, IY1);
+  out += `<path d="M${f(X(xs[0]))},${f(IY1)}${xs.map(v=>`L${f(X(v))},${f(Y(pdf(v)))}`).join('')}L${f(X(xs[xs.length-1]))},${f(IY1)}Z" fill="${C.ec}" fill-opacity="0.13"/>`;
+  out += `<path d="${xs.map((v,i)=>`${i?'L':'M'}${f(X(v))},${f(Y(pdf(v)))}`).join('')}" fill="none" stroke="${C.ink}" stroke-width="0.26"/>`;
+  [0.72,0.86,0.93,1.0,1.07,1.18,1.34].forEach(v=> out += `<path d="M${f(X(v))},${f(IY1-0.15)}v-1.0" stroke="${C.ink}" stroke-width="0.22"/>`);
+}
+{
+  const p = INP[2], X=lin(0,CYC.t[CYC.t.length-1],p.x0+0.3,p.x1), Y=lin(-4.6,3.6,IY1-0.2,IY0);
+  out += axis(p.x0, IY0, p.x1, IY1);
+  out += `<path d="M${f(p.x0)},${f(Y(0))}H${f(p.x1)}" stroke="#9aa1a9" stroke-width="0.18" stroke-dasharray="0.5 0.4"/>`;
+  out += `<path d="${path(CYC.t, CYC.c, X, Y)}" fill="none" stroke="${C.ink}" stroke-width="0.3" stroke-linejoin="round"/>`;
+}
+const XF = BX(128.0), YG_IN = 52.0;
+{
+  const cA = (INP[0].x0+INP[0].x1)/2, cE_ = (INP[1].x0+INP[1].x1)/2, cU = (INP[2].x0+INP[2].x1)/2;
+  out += arrow(`M${f(cA)},${f(IY1+0.9)} V${f(FC[1]-0.3)}`);
+  out += line(`M${f(cE_)},${f(IY1+0.9)} V${f(RAIL)} H${f(cA)}`, {cls:'rail'}) + dot(cA, RAIL);
+  out += arrow(`M${f(cU)},${f(IY1+0.9)} V${f(RAIL)} H${f(XB)} V${f(YG_IN)} H${f(GC[2]+0.35)}`);
+}
+function cardTitle(cd, word, mat, lab, id){
+  const x = cd[0]+2.0, y = cd[1]+4.2; out += T(x, y, `*${word}*`);
+  out += chip([x + tw(word, 7, true) + 1.0 + CH, y-0.95], mat, lab, id, SLH);
+}
+cardTitle(FC, 'degradation model', MF, 'f', 'fchip');
+const ZU = 0.88, ZBH = 1.22, ZBG = 0.34, ZBD = 2.2;
+const zH = (4*ZBH+3*ZBG)*cE + ZBD*sE;
+const MEL = MAT('#9fc0e6', {roughness:0.45, clearcoat:0.2});
+const GH = {}; ['#d3d8de', C.pfn, '#4b535d', '#9fc0e6'].forEach(c => GH[c] = MAT(c, {transparent:true, opacity:0.3, depthWrite:false}));
+function stack(x0, yb, Y0, fresh, aged, id){
+  const z = zFor(yb, Y0) - ZBD/2;
+  const lv = [['E', '#9fc0e6', MEL, 0], ['N', '#4b535d', M.dark, 1], ['Li', C.pfn, M.blue, 2], ['P', '#d3d8de', M.light, 3]];
+  const ends = {};
+  lv.forEach(([k, hex, mat, l]) => {
+    const yc = ZBH/2 + l*(ZBH+ZBG), a = aged[k]*ZU, fr = fresh[k]*ZU;
+    mesh(rbox(a, ZBH, ZBD, 0.45), mat, x0 + a/2, Y0 + yc, z);
+    if(fr > a+0.05){ const g = new THREE.Mesh(rbox(fr - a + 0.45, ZBH*0.98, ZBD*0.98, 0.45), GH[hex]); g.position.set(x0 + a - 0.225 + (fr-a+0.45)/2, Y0 + yc, z); S.add(g); }
+    ends[k] = {x: x0 + Math.max(fr, a), y: yb - yc*cE - 0.15};
+  });
+  obst(id, x0, yb - zH, x0 + Math.max(fresh.P, fresh.N)*ZU, yb);
+  return ends;
+}
+{
+  const yb = 37.5, sx1 = BX(106.4), sx2 = BX(122.0);
+  stack(sx1, yb, SLH, {P:10, Li:10, N:10, E:10}, {P:10, Li:10, N:10, E:10}, 'stk1');
+  const ES = stack(sx2, yb, SLH, {P:10, Li:10, N:10, E:10}, {P:8.9, Li:7.2, N:8.5, E:7.8}, 'stk2');
+  out += arrow(`M${f(sx1+10*ZU+1.2)},${f(yb-3.2)} H${f(sx2-1.0)}`, {col:C.age, w:0.4, s:1.1});
+  out += T((sx1+10*ZU+sx2)/2+0.1, yb-4.3, '$R$ ↑', {anchor:'middle', size:7});
+  out += T(sx1+5*ZU, yb+3.5, '$z$~$i$,$n$~', {anchor:'middle', size:8});
+  out += T(sx2+5*ZU, yb+3.5, '$z$~$i$,$n$+1~', {anchor:'middle', size:8});
+  const lx = sx2 + 10*ZU + 3.0, ly = {P:yb-7.9, Li:yb-4.85, N:yb-1.8, E:yb+1.25};
+  [['P','LAM~PE~'],['Li','LLI'],['N','LAM~NE~'],['E','electrolyte']].forEach(([k,t]) => {
+    out += line(`M${f(ES[k].x+0.4)},${f(ES[k].y)} L${f(lx-0.5)},${f(ly[k]-0.85)}`, {col:'#000', w:LW.axis, cls:'lead'});
+    out += T(lx, ly[k], t);
+  });
+}
+{
+  const px0 = 152.8+SB-CSH, px1 = 161.8+SB-CSH, py0 = 28.6, py1 = 38.6, TMAX = 3.6;
+  const X = lin(0, TMAX, px0+0.2, px1), YA = lin(-0.22, 0.95, py1, py0);
+  out += axis(px0, py0, px1, py1);
+  out += T(px0+0.8, py0+1.9, '$U$~−~', {size:8});
+  const t=CYC.t, thr=CYC.phi_pl;
+  let fillD='', run=[];
+  const flush=()=>{ if(run.length>1){ fillD += `M${f(X(run[0][0]))},${f(YA(thr))}` + run.map(p=>`L${f(X(p[0]))},${f(YA(p[1]))}`).join('') + `L${f(X(run[run.length-1][0]))},${f(YA(thr))}Z`; } run=[]; };
+  t.forEach((tt,i)=>{ if(CYC.phin[i] < thr) run.push([tt, CYC.phin[i]]); else flush(); }); flush();
+  out += `<path d="${fillD}" fill="${C.age}" fill-opacity="0.8"/>`;
+  out += `<path d="M${f(px0)},${f(YA(thr))}H${f(px1)}" stroke="${C.age}" stroke-width="0.26" stroke-dasharray="0.8 0.5"/>`;
+  out += `<path d="${path(t, CYC.phin, X, YA)}" fill="none" stroke="${C.ec}" stroke-width="0.32" stroke-linejoin="round"/>`;
+  out += T((px0+px1)/2, py0-2.1, 'Li plating', {anchor:'middle'});
+}
+{
+  const yA = FC[3] + SLH*cE + 0.5, yB = GC[1] - 0.4;
+  out += arrow(`M${f(BX(113.0))},${f(yB)} V${f(yA)}`, {col:C.ec, w:0.45, s:1.15});
+  out += T(BX(113.0)+1.6, (yA+yB)/2+1.1, 'stresses');
+  out += arrow(`M${f(BX(151.4))},${f(yA)} V${f(yB)}`, {col:C.age, w:0.45, s:1.15});
+  out += T(BX(151.4)-1.6, (yA+yB)/2+1.1, '$n$ → $n$+1', {anchor:'end'});
+}
+cardTitle(GC, 'response model', MG, 'g', 'gchip');
+{
+  const ox0 = 114.2+SB, ox1 = 132.6+SB, oy0 = 55.4, oy1 = 67.2;
+  const X = lin(0,1,ox0+0.3,ox1-3.6), Y = lin(-0.5,4.5,oy1,oy0);
+  out += axis(ox0, oy0, ox1, oy1);
+  const pos = D.ocp.find(o=>o.electrode==='pos' && o.name==='Chen2020'), neg = D.ocp.find(o=>o.electrode==='neg' && o.name==='Chen2020');
+  const U = (o,s)=>{ const S2=o.s; let k=1; while(k<S2.length-1 && S2[k]<s) k++; const a=(s-S2[k-1])/(S2[k]-S2[k-1]); return o.U[k-1]+a*(o.U[k]-o.U[k-1]); };
+  const soc = [...Array(80)].map((_,i)=>i/79);
+  const up = soc.map(q=>U(pos, 0.92-q*(0.92-0.27))), un = soc.map(q=>U(neg, 0.028+q*(0.90-0.028)));
+  out += `<path d="${path(soc, up, X, Y)}" fill="none" stroke="${C.fam.NMC}" stroke-width="0.34"/>`;
+  const HB = 0.16;
+  out += `<path d="${path(soc, un.map(v=>v+HB), X, Y)}L${path(soc.slice().reverse(), un.map(v=>v-HB).reverse(), X, Y).slice(1)}Z" fill="#7d858d" fill-opacity="0.22"/>`;
+  out += `<path d="${path(soc, un, X, Y)}" fill="none" stroke="#7d858d" stroke-width="0.34"/>`;
+  { const qb = 0.06, qs = 0.22, ub = U(pos, 0.92-qb*0.65), us = U(pos, 0.92-qs*0.65);
+    out += `<circle cx="${f(X(qb))}" cy="${f(Y(ub))}" r="0.42" fill="#fff" stroke="${C.fam.NMC}" stroke-width="0.24"/>`;
+    out += `<circle cx="${f(X(qs))}" cy="${f(Y(us))}" r="0.42" fill="${C.fam.NMC}"/>`;
+    out += `<path class="arr" d="M${f(X(qb)+0.6)},${f(Y(ub)+0.95)} Q${f((X(qb)+X(qs))/2)},${f(Y((ub+us)/2)+1.7)} ${f(X(qs)-0.5)},${f(Y(us)+0.9)}" stroke="#000" stroke-width="${f(LW.thin)}" fill="none" marker-end="url(#${mkId('#000',0.8)})"/>`;
+    out += T(X(qs)+0.3, Y(us)+3.0, 'diffusion', {size:7});
+    out += T(X(0.07), Y(un[40]+HB)-0.7, 'hysteresis', {size:7}); }
+  out += T(X(1)+0.7, Y(up[79])+1.0, '$U$~+~', {size:8});
+  out += T(X(1)+0.7, Y(un[79])+0.3, '$U$~−~', {size:8});
+  const xm = X(0.93), ya = Y(U(pos,0.92-0.93*0.65))+0.6, yb2 = Y(U(neg,0.028+0.93*0.872))-0.6;
+  defs += `<marker id="mstart" viewBox="0 0 7 6" refX="6" refY="3" markerWidth="1.9" markerHeight="1.6" orient="auto-start-reverse" markerUnits="userSpaceOnUse">${head('#000')}</marker>`;
+  out += `<path class="arr" d="M${f(xm)},${f(ya)}V${f(yb2)}" stroke="#000" stroke-width="${f(LW.thin)}" fill="none" marker-start="url(#mstart)" marker-end="url(#${mkId('#000',0.9)})"/>`;
+  out += T(xm+1.0, (ya+yb2)/2+1.0, 'OCV');
+}
+{
+  const y = 59.6, w = LW.thin, st = `stroke="#000" stroke-width="${f(w)}" fill="none"`;
+  const x0 = 139.8+SB-CSH, r0 = [x0+1.4, x0+4.0], rc1 = [x0+5.0, x0+9.4], rc2 = [x0+10.2, x0+14.6], el = [x0+15.6, x0+18.4], xe = x0+19.8;
+  let s = '';
+  s += `<circle cx="${f(x0)}" cy="${f(y)}" r="0.4" fill="#fff" ${st.replace('fill="none"','')}/>`;
+  s += `<path d="M${f(x0+0.4)},${f(y)}H${f(r0[0])}M${f(r0[1])},${f(y)}H${f(rc1[0])}M${f(rc1[1])},${f(y)}H${f(rc2[0])}M${f(rc2[1])},${f(y)}H${f(el[0])}M${f(el[1])},${f(y)}H${f(xe-0.4)}" ${st}/>`;
+  s += `<rect x="${f(el[0])}" y="${f(y-0.6)}" width="${f(el[1]-el[0])}" height="1.2" rx="0.6" fill="#d6e4f4" ${st.replace('fill="none"','')}/>`;
+  s += `<rect x="${f(r0[0])}" y="${f(y-0.6)}" width="${f(r0[1]-r0[0])}" height="1.2" rx="0.15" fill="#fff" ${st.replace('fill="none"','')}/>`;
+  const rc = ([a,b]) => { const m=(a+b)/2, yt=y-1.25, ybt=y+1.25;
+    return `<path d="M${f(a)},${f(yt)}V${f(ybt)}M${f(b)},${f(yt)}V${f(ybt)}M${f(a)},${f(yt)}H${f(m-1.2)}M${f(m+1.2)},${f(yt)}H${f(b)}M${f(a)},${f(ybt)}H${f(m-0.3)}M${f(m+0.3)},${f(ybt)}H${f(b)}M${f(m-0.3)},${f(ybt-0.75)}v1.5M${f(m+0.3)},${f(ybt-0.75)}v1.5" ${st}/>` +
+      `<rect x="${f(m-1.2)}" y="${f(yt-0.5)}" width="2.4" height="1.0" rx="0.15" fill="#fff" ${st.replace('fill="none"','')}/>`; };
+  s += rc(rc1) + rc(rc2);
+  s += `<circle cx="${f(xe)}" cy="${f(y)}" r="0.4" fill="#fff" ${st.replace('fill="none"','')}/>`;
+  out += `<g class="circ">${s}</g>`;
+  obst('circ', x0-0.4, y-2.1, xe+0.4, y+2.1);
+  out += T((r0[0]+r0[1])/2, y-3.5, '$R$~0~', {anchor:'middle', size:8});
+  out += T((rc1[0]+rc2[1])/2, y+4.6, '2 RC', {anchor:'middle'});
+  out += T(xe, y-3.5, 'electrolyte', {anchor:'end', size:7});
+  {
+    const yt = y + 7.4, TC = '#c8602c', sT = `stroke="${TC}" stroke-width="${f(w)}"`, xs = x0 + 2.6, xn = x0 + 5.6, a = x0 + 6.6, b = x0 + 11.0, xg = x0 + 12.4;
+    let t = `<circle cx="${f(xs)}" cy="${f(yt)}" r="0.85" fill="#fff" ${sT}/><path d="M${f(xs)},${f(yt+0.5)}V${f(yt-0.5)}M${f(xs-0.32)},${f(yt-0.18)}L${f(xs)},${f(yt-0.55)}L${f(xs+0.32)},${f(yt-0.18)}" fill="none" ${sT}/>`;
+    t += `<path d="M${f(xs+0.85)},${f(yt)}H${f(a)}M${f(b)},${f(yt)}H${f(xg)}V${f(yt+0.9)}M${f(xg-0.8)},${f(yt+0.9)}h1.6M${f(xg-0.5)},${f(yt+1.25)}h1.0M${f(xg-0.2)},${f(yt+1.6)}h0.4" fill="none" ${sT}/>`;
+    t += `<circle cx="${f(xn)}" cy="${f(yt)}" r="0.3" fill="${TC}"/>`;
+    { const m=(a+b)/2, y1=yt-1.15, y2=yt+1.15;
+      t += `<path d="M${f(a)},${f(y1)}V${f(y2)}M${f(b)},${f(y1)}V${f(y2)}M${f(a)},${f(y1)}H${f(m-1.1)}M${f(m+1.1)},${f(y1)}H${f(b)}M${f(a)},${f(y2)}H${f(m-0.3)}M${f(m+0.3)},${f(y2)}H${f(b)}M${f(m-0.3)},${f(y2-0.7)}v1.4M${f(m+0.3)},${f(y2-0.7)}v1.4" fill="none" ${sT}/>`;
+      t += `<rect x="${f(m-1.1)}" y="${f(y1-0.45)}" width="2.2" height="0.9" rx="0.15" fill="#fff" ${sT}/>`; }
+    out += `<g class="circ">${t}</g>`; obst('thermal', xs-0.9, yt-1.0, xs+0.9, yt+1.0); obst('thermal2', a+0.2, yt-1.7, xg+0.8, yt+1.7);
+    out += T(xs-1.2, yt+0.9, '$I$²$R$', {anchor:'end', size:7});
+    out += T(xn-0.3, yt-1.0, '$T$', {anchor:'middle', size:7});
+    out += T(xg+1.2, yt+0.9, 'thermal', {size:7});
+  }
+}
+const OY = 61.6, OR = 1.1;
+out += `<circle cx="${f(OX)}" cy="${OY}" r="${OR}" fill="#fff" stroke="#000" stroke-width="0.26"/><path d="M${f(OX-0.65)},${OY}h1.3M${f(OX)},${f(OY-0.65)}v1.3" stroke="#000" stroke-width="0.26"/>`;
+obst('oplus', OX-OR, OY-OR, OX+OR, OY+OR);
+out += arrow(`M${f(GC[2]+0.3)},${f(OY)} H${f(OX-OR-0.3)}`, {col:C.ec});
+out += T(OX, 56.4, '$η$~$i$,$n$~', {anchor:'middle', size:8});
+out += arrow(`M${f(OX)},${f(58.2)} V${f(OY-OR-0.3)}`);
+{
+  const RX0 = RX0n, RX1 = RX1n, BRK = BRKX, R = CYC.rec;
+  out += T(RX0-1.2, 24.6, 'records') + T(RX0-1.2, 27.75, '$x$~$i$,$n$~', {size:8});
+  out += line(`M${f(BRK+0.8)},29.6 H${f(BRK)} V67.0 H${f(BRK+0.8)}`, {col:'#000', w:0.26, cls:'lead'});
+  out += arrow(`M${f(OX+OR+0.3)},${f(OY)} H${f(BRK-0.3)}`);
+  const P3 = [[30.2,40.6],[43.4,53.8],[56.6,67.0]];
+  { const [y0,y1]=P3[0], X=lin(0,CYC.emax,RX0+0.4,RX1), Y=lin(0.56,1.03,y1,y0);
+    out += axis(RX0,y0,RX1,y1);
+    CYC.efc.forEach((e,i)=>{ if(i%4===0 || i===CYC.efc.length-1) out += `<circle cx="${f(X(e))}" cy="${f(Y(CYC.soh[i]))}" r="0.28" fill="${C.ink}"/>`; });
+    out += T(RX0+1.0, y1-1.2, 'SOH'); }
+  { const [y0,y1]=P3[1], qm=Math.max(...R.V[0].q), X=lin(0,qm,RX0+0.4,RX1-0.4), Y=lin(R.vmin-0.05,R.vmax+0.05,y1,y0);
+    out += axis(RX0,y0,RX1,y1);
+    ['#b9bfc6','#7d858d','#1a1a1a'].forEach((c,k)=> out += `<path d="${path(R.V[k].q, R.V[k].v, X, Y)}" fill="none" stroke="${c}" stroke-width="0.32" stroke-linejoin="round"/>`);
+    out += T(RX0+1.0, y1-1.2, '$V$'); }
+  { const [y0,y1]=P3[2], X=lin(0,CYC.emax,RX0+0.4,RX1), rmax=Math.max(...R.R.r), rmin=Math.min(...R.R.r), Y=lin(rmin-(rmax-rmin)*0.08,rmax,y1,y0+0.6);
+    out += axis(RX0,y0,RX1,y1);
+    out += `<path d="${path(R.R.e, R.R.r, X, Y)}" fill="none" stroke="${C.ink}" stroke-width="0.34" stroke-linejoin="round"/>`;
+    out += T(RX0+1.0, y0+2.6, '$R$'); }
+}
+
+const CY0 = 72.6 + DYC;
+out += PANEL(1.2, CY0, 'c', 'Prior coverage of real cells');
+{
+  const fams=[['NMC','NMC',C.fam.NMC],['NCA','NCA',C.fam.NCA],['LFP','LFP',C.fam.LFP],['LCO','LCO',C.fam.LCO],['NaPE','Na-ion',C.fam.NaPE]].map(a=>[...a,PC.meta.counts[a[0]]]);
+  const chemMap={NMC:'NMC','NMC-NCA':'NMC',NCA:'NCA',LFP:'LFP',LCO:'LCO','LCO-NMC':'LCO',Na:'NaPE'};
+  const FK=['NMC','NCA','LFP','LCO','NaPE'], dens={};
+  FK.forEach(k=>{const s=PC.syn_dens[k];let tot=0;s.c.forEach(r=>r.forEach(v=>tot+=v));dens[k]=s.c.map(r=>r.map(v=>v/tot*s.n));});
+  const LV=[[0.5,0.62],[0.9,0.36],[0.99,0.15]];
+  const mix=(hex,a)=>{const n=parseInt(hex.slice(1),16);return [n>>16,(n>>8)&255,n&255].map(v=>Math.round(255+(v-255)*a));};
+  function rankField(c){
+    const nx=c.length,ny=c[0].length;
+    const sm=c.map((r,i)=>r.map((v,j)=>{let a=0,w=0;for(let di=-3;di<=3;di++)for(let dj=-2;dj<=2;dj++){const ii=i+di,jj=j+dj;if(ii<0||ii>=nx||jj<0||jj>=ny)continue;const ww=Math.exp(-di*di/(2*1.6*1.6)-dj*dj/(2*0.9*0.9));a+=c[ii][jj]*ww;w+=ww;}return a/w;}));
+    const all=[];sm.forEach((r,i)=>r.forEach((v,j)=>all.push([v,i,j])));all.sort((a,b)=>b[0]-a[0]);const tot=all.reduce((a,b)=>a+b[0],0);
+    const o=sm.map(r=>r.map(()=>1));let cum=0;all.forEach(([v,i,j])=>{cum+=v/tot;o[i][j]=v>0?Math.min(1,cum):1;});return o;}
+  function iso(rf, L){ const nx=rf.length, ny=rf[0].length, segs=[];
+    const ip=(a,b,va,vb)=>{const t=(L-va)/(vb-va);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];};
+    for(let i=0;i<nx-1;i++)for(let j=0;j<ny-1;j++){
+      const P=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]], V=P.map(([a,b])=>rf[a][b]);
+      const e=[]; for(let k=0;k<4;k++){const a=k,b=(k+1)%4; if((V[a]<=L)!==(V[b]<=L)) e.push(ip(P[a],P[b],V[a],V[b]));}
+      if(e.length===2) segs.push(e); else if(e.length===4){segs.push([e[0],e[1]]);segs.push([e[2],e[3]]);} }
+    const key=p=>p[0].toFixed(5)+','+p[1].toFixed(5), adj=new Map();
+    segs.forEach((sg,i)=>sg.forEach(p=>{const k=key(p); if(!adj.has(k)) adj.set(k,[]); adj.get(k).push(i);}));
+    const used=new Array(segs.length).fill(false), lines=[];
+    for(let i=0;i<segs.length;i++){ if(used[i]) continue; used[i]=true; let pl=[segs[i][0],segs[i][1]];
+      for(const dir of [1,0]){ let grow=true; while(grow){ grow=false; const end=dir?pl[pl.length-1]:pl[0];
+        for(const j of adj.get(key(end))||[]){ if(used[j]) continue; used[j]=true; const sg=segs[j]; const nxt=key(sg[0])===key(end)?sg[1]:sg[0];
+          if(dir) pl.push(nxt); else pl.unshift(nxt); grow=true; break; } } }
+      lines.push(pl); }
+    return lines; }
+  const COLX=[11.8, 39.8, 67.8, 95.8, 123.8], PW=23.6, PH=18.0, ROWY=[CY0+5.6];
+  fams.forEach(([key,name,col,ncell],k)=>{
+    const x0=COLX[k], y=ROWY[0], SX=l=>x0+(l/4)*PW, SY=s=>y+PH*(1-(s-0.6)/(1.03-0.6));
+    const rf=rankField(dens[key]); const nx=rf.length, ny=rf[0].length;
+    const Wp=Math.round(PW*24), Hp=Math.round(PH*24); const cv=document.createElement('canvas'); cv.width=Wp; cv.height=Hp; const cx=cv.getContext('2d'); const im=cx.createImageData(Wp,Hp);
+    const cols=LV.map(([t,a])=>mix(C.pfn,a));
+    for(let py=0;py<Hp;py++)for(let px=0;px<Wp;px++){const fx=(px+0.5)/Wp*nx-0.5, fy=(1-(py+0.5)/Hp)*ny-0.5;
+      const i0=Math.max(0,Math.min(nx-1,Math.floor(fx))),i1=Math.min(nx-1,i0+1),j0=Math.max(0,Math.min(ny-1,Math.floor(fy))),j1=Math.min(ny-1,j0+1);
+      const tx=Math.max(0,Math.min(1,fx-i0)),ty=Math.max(0,Math.min(1,fy-j0));
+      const v=(rf[i0][j0]*(1-tx)+rf[i1][j0]*tx)*(1-ty)+(rf[i0][j1]*(1-tx)+rf[i1][j1]*tx)*ty;
+      let c=[255,255,255];for(let L=0;L<3;L++){if(v<=LV[L][0]){c=cols[L];break;}}
+      const o=(py*Wp+px)*4;im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=255;}
+    cx.putImageData(im,0,0);
+    imgs += `<image x="${f(x0)}" y="${f(y)}" width="${f(PW)}" height="${f(PH)}" preserveAspectRatio="none" href="${cv.toDataURL('image/png')}"/>`;
+    defs += `<clipPath id="cp${k}"><rect x="${f(x0)}" y="${f(y)}" width="${f(PW)}" height="${f(PH)}"/></clipPath>`;
+    const cells=PC.real_traj.filter(r=>chemMap[r.chem]===key);
+    let seed=99+k; const rr=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
+    const order=cells.map(c=>[rr(),c]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+    const n=cells.length, op=n>700?0.055:n>200?0.14:n>60?0.3:0.6, sw=n>200?0.1:0.15;
+    let g=`<g clip-path="url(#cp${k})">`;
+    order.forEach(r=>{ const d=r.efc.map((e,i)=>`${i?'L':'M'}${f(SX(Math.log10(Math.max(1,e))))},${f(SY(r.soh[i]))}`).join('');
+      g+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-opacity="${op}" stroke-linejoin="round"/>`; });
+    const gx=i=>x0+(i+0.5)/nx*PW, gy=j=>y+PH*(1-(j+0.5)/ny);
+    [[0.5,0.3,1],[0.9,0.22,0.85]].forEach(([L,w,o])=>{ const ls=iso(rf,L).map(pl=>pl.map(p=>[gx(p[0]),gy(p[1])]))
+        .filter(pl=>pl.reduce((a,p,i)=>i?a+Math.hypot(p[0]-pl[i-1][0],p[1]-pl[i-1][1]):0,0)>4.0);
+      g+=`<path d="${ls.map(pl=>pl.map((p,i)=>`${i?'L':'M'}${f(p[0])},${f(p[1])}`).join('')).join('')}" fill="none" stroke="${C.pfn}" stroke-width="${w}" stroke-opacity="${o}" stroke-linecap="round" stroke-linejoin="round"/>`; });
+    g+='</g>'; out+=g;
+    out+=`<path d="M${f(x0)},${f(y)}V${f(y+PH)}H${f(x0+PW)}" fill="none" stroke="#000" stroke-width="${f(LW.axis)}"/>`;
+    [0,1,2,3,4].forEach(l=>{ const x=SX(l); out+=`<path d="M${f(x)},${f(y+PH)}v0.7" stroke="#000" stroke-width="${f(LW.axis)}"/>`;
+      if(l<4) out+=T(x,y+PH+3.2,l===0?'1':l===1?'10':`10^${l}^`,{anchor:'middle'}); });
+    [0.6,0.8,1.0].forEach(s=>{ const yy=SY(s); out+=`<path d="M${f(x0-0.7)},${f(yy)}H${f(x0)}" stroke="#000" stroke-width="${f(LW.axis)}"/>`; if(k===0) out+=T(x0-1.1,yy+0.85,s.toFixed(1),{anchor:'end'}); });
+    const hy = y-1.3;
+    cyl(x0+0.9, hy+0.4, 0.75, 2.0, col); out+=T(x0+2.5,hy,`*${name}*  $n$ = ${ncell}`);
+  });
+  out+=T(4.6,ROWY[0]+PH/2,'SOH',{anchor:'middle',rot:-90});
+  out+=T((COLX[0]+COLX[4]+PW)/2,ROWY[0]+PH+6.6,'Cycles (EFC)',{anchor:'middle'});
+  { const x=COLX[4]+PW+4.2; let y=ROWY[0]+4.6;
+    LV.forEach(([t,a],i)=>{ const c=mix(C.pfn,a); out+=`<rect x="${f(x+i*1.8)}" y="${f(y-2.2)}" width="1.8" height="2.4" fill="rgb(${c})"/>`; });
+    out+=`<path d="M${f(x)},${f(y-2.2)}h5.4v2.4h-5.4z" fill="none" stroke="${C.pfn}" stroke-width="0.2"/>`;
+    obst('leg1', x, y-2.2, x+5.4, y+0.2);
+    out+=TM(x+6.4,y-0.4,['prior','50/90/99%']);
+    y += 8.6;
+    FK.forEach((fk,i)=> out+=`<path d="M${f(x)},${f(y-0.4-i*0.42)}C${f(x+1.8)},${f(y-0.6-i*0.42)} ${f(x+3.2)},${f(y-1.0-i*0.32)} ${f(x+5.4)},${f(y-1.9-i*0.24)}" fill="none" stroke="${C.fam[fk]}" stroke-width="0.32"/>`);
+    obst('leg2', x, y-3.0, x+5.4, y);
+    out+=TM(x+6.4,y-0.4,['real cells',`(${PC.meta.n_real})`]); }
+}
+
+rnd.render(S, cam);
+const url3 = canvas.toDataURL("image/png"); rnd.dispose();
+const svg = `<svg id="fig" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family='${FONT}'>
+<defs>${defs}</defs><rect width="${W}" height="${H}" fill="#fff"/>${under}<image x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" href="${url3}"/>${imgs}${out}</svg>`;
+document.getElementById('fig').innerHTML = svg;
+
+{
+  const sv = document.querySelector('#fig svg');
+  const inv = sv.getScreenCTM().inverse();
+  const texts = [...sv.querySelectorAll('text')].filter(t=>t.textContent.trim()).map(t=>{ const b=t.getBBox(), fs=+t.getAttribute('font-size');
+    const y0=b.y+0.16*fs, y1=b.y+b.height-(/[gjpqy(),|]/.test(t.textContent)?0:0.17*fs);
+    const m=inv.multiply(t.getScreenCTM()); const pts=[[b.x,y0],[b.x+b.width,y0],[b.x,y1],[b.x+b.width,y1]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m); return [p.x,p.y];});
+    const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+    return {s:t.textContent, on:t.classList.contains('on'), b:{x0:Math.min(...xs), y0:Math.min(...ys), x1:Math.max(...xs), y1:Math.max(...ys)}}; });
+  const grow=(b,m)=>({x0:b.x0-m,y0:b.y0-m,x1:b.x1+m,y1:b.y1+m});
+  const ov=(a,b)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
+  const issues=[];
+  for(let i=0;i<texts.length;i++) for(let j=i+1;j<texts.length;j++) if(ov(grow(texts[i].b,0.25),grow(texts[j].b,0.25))) issues.push(`TEXT/TEXT "${texts[i].s}" x "${texts[j].s}"`);
+  const OB = OBST.map(o=>({id:o.id, b:{x0:o.x0,y0:o.y0,x1:o.x1,y1:o.y1}}));
+  texts.forEach(t=>{ if(t.on) return; OB.forEach(o=>{ if(ov(grow(t.b,0.2), o.b)) issues.push(`TEXT/OBJ "${t.s}" x ${o.id}`); }); });
+  for(let i=0;i<OB.length;i++) for(let j=i+1;j<OB.length;j++) if(ov(grow(OB[i].b,0.1),grow(OB[j].b,0.1))) issues.push(`OBJ/OBJ ${OB[i].id} x ${OB[j].id}`);
+  const paths=[...sv.querySelectorAll('path.arr, path.lead, path.rail, path.dag, path.zoom, path.set, rect.plate')];
+  paths.forEach(p=>{ let pts=[];
+    if(p.tagName==='rect'){ const x=+p.getAttribute('x'), y=+p.getAttribute('y'), w=+p.getAttribute('width'), h=+p.getAttribute('height');
+      for(let s=0;s<=w;s+=0.2){pts.push({x:x+s,y});pts.push({x:x+s,y:y+h});} for(let s=0;s<=h;s+=0.2){pts.push({x,y:y+s});pts.push({x:x+w,y:y+s});} }
+    else { const L=p.getTotalLength(); for(let s=0;s<=L;s+=0.2) pts.push(p.getPointAtLength(s)); }
+    const cls=p.getAttribute('class');
+    texts.forEach(o=>{ const bb=grow(o.b, cls==='dag'?0.35:0.4); if(pts.some(q=>q.x>bb.x0&&q.x<bb.x1&&q.y>bb.y0&&q.y<bb.y1)) issues.push(`TEXT/${cls} "${o.s}" @${pts.find(q=>q.x>bb.x0&&q.x<bb.x1&&q.y>bb.y0&&q.y<bb.y1).x.toFixed(1)},${pts.find(q=>q.x>bb.x0&&q.x<bb.x1&&q.y>bb.y0&&q.y<bb.y1).y.toFixed(1)}`); });
+    const inner = pts.filter((q,i)=>i*0.2>0.7 && (p.tagName==='rect' || i*0.2<p.getTotalLength()-0.7));
+    OB.forEach(o=>{ const bb=grow(o.b,-0.25); if(inner.some(q=>q.x>bb.x0&&q.x<bb.x1&&q.y>bb.y0&&q.y<bb.y1)) issues.push(`LINE/OBJ ${cls} x ${o.id}`); }); });
+  texts.forEach(o=>{ const r=o.b; if(r.x0<0.5||r.y0<0.5||r.x1>W-0.5||r.y1>H-0.5) issues.push(`FRAME "${o.s}"`); });
+  const isTick = s => /^(\d+(\.\d+)?|10\d)$/.test(s.replace(/\s/g,''));
+  const labels = texts.filter(t=>!isTick(t.s));
+  document.getElementById('check').textContent = JSON.stringify({n:texts.length, labels:labels.length, obj:OB.length, issues, list:labels.map(t=>t.s)});
+}
+document.body.setAttribute('data-done','1');
+</script>
+</body></html>

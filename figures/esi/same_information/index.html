@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!-- ESI Fig. S3 Same information, several futures. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. S3 Same information, several futures.</title>
+<link rel="stylesheet" href="../kit/head.css">
+<style> #wrap{width:171mm} #fig svg{width:171mm} </style>
+</head>
+<body>
+<div id="wrap"><div id="fig"></div><div id="tip"></div></div><pre id="check"></pre>
+<script type="module">
+const fmtN = v => { const s = v.toLocaleString("en-US"), d = s.replace(/,/g, ""); return /^-?\d{1,4}(\.\d+)?$/.test(d) ? d : s.replace(/,/g, "\u00a0"); };
+
+import { PT, LW, METHOD, T, f, lin, logs, logTicks, logMinor, linTicks, marker, polyline, band, hit, scaffold, TL, frameAxes,
+         yTicks, yLabel, textWidth, refLine } from "../kit/lib.js";
+import * as ST from "../../common/status.js";
+await document.fonts.ready;
+const D = await (await fetch("data.json")).json();
+const BAND = METHOD["BattPFN"].band, COL = METHOD["BattPFN"].col, FUTC = "#7a828a", TWC = "#c9ced3", DH = 10, DSOH = 0.8;
+const efcs = v => fmtN(Math.round(v));
+const fmt = (v, d = 2) => (+v).toFixed(d);
+
+const W = 171, ML = 2.0, MR = 168.6;
+const R1 = 4.4, Y0A = R1 + 5.8, Y1A = Y0A + 26.0, XT1 = Y1A + TL + 6.6;
+const R2 = +(XT1 + 7.4).toFixed(2), Y0C = R2 + 5.8, Y1C = Y0C + 30.0, XT2 = Y1C + TL + 6.6;
+const KEY = XT2 + 5.8, H = +(KEY + 2.6).toFixed(1);
+const PAIR = { z0: 16.0, z1: 29.0, m0: 36.0, m1: 84.0 };
+const BX0 = 108.0, BX1 = 130.0, BLX = 134.0;
+const DX0 = 106.0, DX1 = 141.0, EX0 = 150.0, EX1 = 166.0;
+const F = scaffold(W, H);
+
+const NICE = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+const niceUp = v => { const p = 10 ** Math.floor(Math.log10(v)); return NICE.map(m => m * p).find(x => x >= v - 1e-9); };
+const SOH_AT = (E, S, t) => { for (let i = 1; i < E.length; i++) if (E[i] >= t) { const w = (t - E[i - 1]) / (E[i] - E[i - 1]); return S[i - 1] + w * (S[i] - S[i - 1]); } return S[S.length - 1]; };
+const pathXY = (xs, ys, X, Y) => xs.map((x, i) => `${i ? "L" : "M"}${f(X(x))},${f(Y(ys[i]))}`).join("");
+const inAxes = (E, S, ymin, xmax) => { const e = [], v = []; for (let j = 0; j < E.length; j++) {
+  if (S[j] >= ymin && E[j] <= xmax) { e.push(E[j]); v.push(S[j]); continue; }
+  if (j > 0) { const wy = S[j] < ymin ? (S[j - 1] - ymin) / (S[j - 1] - S[j]) : 1, wx = E[j] > xmax ? (xmax - E[j - 1]) / (E[j] - E[j - 1]) : 1, w = Math.min(wy, wx);
+    e.push(E[j - 1] + w * (E[j] - E[j - 1])); v.push(S[j - 1] + w * (S[j] - S[j - 1])); } break; } return [e, v]; };
+const cutAt = (t, v, thr) => { const ts = [], vs = []; for (let j = 0; j < t.length; j++) { if (v[j] >= thr) { ts.push(t[j]); vs.push(v[j]); continue; }
+  if (j > 0) { const w = (v[j - 1] - thr) / (v[j - 1] - v[j]); ts.push(t[j - 1] + w * (t[j] - t[j - 1])); vs.push(thr); } break; } return [ts, vs]; };
+let clipN = 0;
+const clip = (x0, y0, x1, y1) => { const id = `cp${clipN++}`; F.defs += `<clipPath id="${id}"><rect x="${f(x0)}" y="${f(y0)}" width="${f(x1 - x0)}" height="${f(y1 - y0)}"/></clipPath>`; return id; };
+const vdash = (x, y0, y1, c = "#000") => `<path d="M${f(x)},${f(y0)}V${f(y1)}" stroke="${c}" stroke-width="${f(0.6 * PT)}" stroke-dasharray="1.0 0.7"/>`;
+const clipMark = (x, y) => `<path class="clipmark" d="M${f(x + 0.25)},${f(y - 0.6)}L${f(x + 0.95)},${f(y)}L${f(x + 0.25)},${f(y + 0.6)}" fill="none" stroke="${COL}" stroke-width="${f(0.6 * PT)}" stroke-linejoin="round"/>`;
+const thick = 1.4 * PT;
+const eolC = (x, y) => `<circle class="mk" cx="${f(x)}" cy="${f(y)}" r="0.55" fill="#fff" stroke="#000" stroke-width="${f(0.6 * PT)}"/>`;
+
+function pairPlot(st, Y0, Y1, XT) {
+  const L = PAIR, src = st.src, dark = st.dark;
+  const zs = st.cells.flatMap(c => c.tr.filter(p => p[0] <= DH * 1.0001).map(p => p[1]));
+  const zlo = Math.min(...zs), zhi = Math.max(...zs), zst = (zhi - zlo) > 0.02 ? 0.01 : (zhi - zlo) > 0.008 ? 0.005 : 0.002;
+  const ZY0 = Math.floor((zlo - 0.0005) / zst) * zst, ZY1 = Math.ceil((zhi + 0.0005) / zst) * zst;
+  const XZ = lin(0, DH, L.z0, L.z1), YZ = lin(ZY0, ZY1, Y1, Y0), zt = linTicks(ZY0, ZY1, zst), zdec = zst >= 0.01 ? 2 : 3;
+  const zlab = zt.filter(v => (v - ZY0) / (ZY1 - ZY0) > 0.2);
+  F.out += frameAxes(L.z0, L.z1, Y0, Y1) + yTicks(L.z0, YZ, [zlab[0], zlab[zlab.length - 1]], v => v.toFixed(zdec), zt);
+  F.out += [0, 5, 10].map(v => `<path d="M${f(XZ(v))},${f(Y1)}v${v === 5 ? TL * 0.6 : TL}" stroke="#000" stroke-width="${f(LW.axis)}"/>` + (v === 5 ? "" : T(XZ(v), Y1 + TL + 2.6, String(v), { anchor: "middle" }))).join("");
+  let gz = `<g clip-path="url(#${clip(L.z0 + LW.axis, Y0 - 0.5, L.z1 + 0.5, Y1 - LW.axis / 2)})">`;
+  st.cells.forEach(c => { const p = c.tr.filter(q => q[0] <= DH * 1.0001);
+    gz += ST.mark(src, `<path class="dl" d="${pathXY(p.map(q => q[0]), p.map(q => q[1]), XZ, YZ)}" fill="none" stroke="#000" stroke-opacity="${dark}" stroke-width="${f(0.5 * PT)}" stroke-linejoin="round"/>`); });
+  F.out += gz + `</g>` + T((L.z0 + L.z1) / 2, XT, "EFC", { anchor: "middle" }) + yLabel(L.z0 - 9.6, Y0, Y1, "SOH");
+  const eS = st.cells.map(c => c.eol).sort((a, b) => a - b), emed = eS[Math.floor((eS.length - 1) / 2)];
+  const XM_ = niceUp(1.9 * emed), XS_ = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(Lx => XM_ / Lx <= 3 + 1e-9);
+  const smax = Math.max(...st.cells.flatMap(c => c.tr.filter(q => q[0] <= XM_).map(q => q[1])), st.sh.anchor);
+  const XW = lin(0, XM_, L.m0, L.m1), YMIN_ = DSOH - 0.04, YMAX_ = Math.max(1.006, smax + 0.004), YW = lin(YMIN_, YMAX_, Y1, Y0);
+  F.out += frameAxes(L.m0, L.m1, Y0, Y1) + yTicks(L.m0, YW, [0.8, 0.9, 1.0], v => v.toFixed(1), []);
+  F.out += linTicks(0, XM_, XS_ / 2).map(v => { const maj = Math.abs(v / XS_ - Math.round(v / XS_)) < 1e-9;
+    return `<path d="M${f(XW(v))},${f(Y1)}v${maj ? TL : TL * 0.6}" stroke="#000" stroke-width="${f(LW.axis)}"/>` + (maj ? T(XW(v), Y1 + TL + 2.6, fmtN(v), { anchor: "middle" }) : ""); }).join("");
+  let g = `<g clip-path="url(#${clip(L.m0 + LW.axis, Y0 - 0.6, L.m1, Y1 - LW.axis / 2)})">`;
+  g += `<path class="ref" d="M${f(L.m0)},${f(YW(DSOH))}H${f(L.m1)}" stroke="#555" stroke-width="${f(0.6 * PT)}" stroke-dasharray="1.4 0.9"/>`;
+  const dn = st.sh.dense, tq = dn.map(r => r[0]);
+  const [tu, hu] = cutAt(tq, dn.map(r => r[3]), DSOH), [tm, mu] = cutAt(tq, dn.map(r => r[2]), DSOH);
+  const lo = tu.map(x => Math.max(DSOH, SOH_AT(tq, dn.map(r => r[1]), x)));
+  g += ST.mark(src, band([[XW(DH), YW(st.sh.anchor), YW(st.sh.anchor)], ...tu.map((x, j) => [XW(x), YW(lo[j]), YW(hu[j])])], BAND, 0.62));
+  st.cells.forEach(c => { const [e, v] = inAxes(c.tr.map(q => q[0]), c.tr.map(q => q[1]), YMIN_, XM_); const k = e.findIndex(x => x > DH);
+    const fe = k < 0 ? [] : e.slice(Math.max(0, k - 1)), fv = k < 0 ? [] : v.slice(Math.max(0, k - 1));
+    if (fe.length > 1) g += ST.mark(src, `<path class="dl" d="${pathXY(fe, fv, XW, YW)}" fill="none" stroke="${FUTC}" stroke-opacity="${st.op}" stroke-width="${f(st.w)}" stroke-linejoin="round"/>`); });
+  g += ST.mark(src, `<path class="dl" d="${pathXY([DH, ...tm], [st.sh.anchor, ...mu], XW, YW)}" fill="none" stroke="${COL}" stroke-width="${f(LW.data)}"/>`);
+  st.cells.forEach(c => { const p = c.tr.filter(q => q[0] <= DH * 1.0001);
+    g += ST.mark(src, `<path d="${pathXY(p.map(q => q[0]), p.map(q => q[1]), XW, YW)}" fill="none" stroke="#000" stroke-width="${f(thick)}" stroke-linecap="round" stroke-linejoin="round"/>`); });
+  F.out += g + `</g>` + vdash(XW(DH), Y0, Y1);
+  if (tu.length && tu[tu.length - 1] > XM_ + 1e-9) F.out += clipMark(L.m1, (YW(Math.max(DSOH, SOH_AT(tq, dn.map(r => r[1]), XM_))) + YW(Math.min(YMAX_, SOH_AT(tq, dn.map(r => r[3]), XM_)))) / 2);
+  const yb = YW(DSOH) + 1.5, xq1 = Math.min(XW(st.pfn.q90), L.m1);
+  F.out += ST.mark(src, `<path d="M${f(XW(st.pfn.q10))},${f(yb)}H${f(xq1)}" stroke="${COL}" stroke-width="${f(1.4 * PT)}"/><path d="M${f(XW(st.pfn.q50))},${f(yb - 0.75)}V${f(yb + 0.75)}" stroke="${COL}" stroke-width="${f(0.75 * PT)}"/>`);
+  if (st.pfn.q90 > XM_ + 1e-9) F.out += clipMark(L.m1, yb);
+  if (st.cells.some(c => c.eol > XM_)) F.out += clipMark(L.m1, YW(DSOH));
+  st.cells.forEach(c => { if (c.eol <= XM_) { F.out += ST.mark(src, eolC(XW(c.eol), YW(DSOH))); F.hits += hit(XW(c.eol), YW(DSOH), c.tip, 0.6); } });
+  F.hits += hit(XW(st.pfn.q50), yb, st.tipS, 1.2);
+  F.out += T((L.m0 + L.m1) / 2, XT, "Cycles (EFC)", { anchor: "middle" });
+}
+
+{ const r = D.real;
+  F.out += `<g class="pair">${F.title(ML, R1, "a", "Measured cells, one design and protocol")}</g>`;
+  pairPlot({ cells: r.cells.map(c => ({ tr: c.traj, eol: c.eol, tip: `<b>${c.name}</b><br>measured EOL ${efcs(c.eol)} EFC<br>BattPFN (own input, <i>k</i> = 0, <i>h</i> = 10 EFC): median ${efcs(c.pfn.q50)}, 80% interval ${efcs(c.pfn.q10)}–${efcs(c.pfn.q90)} EFC` })),
+    sh: r.shared, pfn: r.shared.pfn, w: 0.5 * PT, op: 0.9, dark: 0.8, src: r,
+    tipS: `<b>BattPFN</b>, <i>k</i> = 0, <i>h</i> = 10 EFC, input of ${r.shared.name} (medoid of the group)<br>predicted EOL median ${efcs(r.shared.pfn.q50)}, 80% interval ${efcs(r.shared.pfn.q10)}–${efcs(r.shared.pfn.q90)} EFC<br>${r.cells.length} cells of ${r.design}, protocol ${r.protocol}; measured EOL ${r.cells.map(c => efcs(c.eol)).join(", ")} EFC<br>first 10 EFC: max |ΔSOH| ${r.sim.dsoh_abs_max.toFixed(4)}, input distance (RMS z) ≤ ${r.sim.d_in_max.toFixed(2)}` },
+    Y0A, Y1A, XT1); }
+
+{ F.out += `<g class="pair">${F.title(BX0 - 13.0, R1, "b", "Temperature response, measured cells")}</g>`;
+  const S = D.temp, Y0 = 0.25, Y1 = 4.0, X = lin(-8, 48, BX0, BX1), Y = logs(Y0, Y1, Y1A, Y0A);
+  const STY = [{ c: "#000", m: "circle", fill: true }, { c: "#000", m: "square", fill: true }, { c: FUTC, m: "circle", fill: false },
+               { c: FUTC, m: "square", fill: true }, { c: FUTC, m: "square", fill: false }];
+  F.out += frameAxes(BX0, BX1, Y0A, Y1A) + yTicks(BX0, Y, [0.25, 0.5, 1, 2, 4], v => String(v), []);
+  F.out += [0, 10, 20, 30, 40].map(v => `<path d="M${f(X(v))},${f(Y1A)}v${TL * (v % 20 === 0 ? 1 : 0.6)}" stroke="#000" stroke-width="${f(LW.axis)}"/>` +
+    (v % 20 === 0 ? T(X(v), Y1A + TL + 2.6, String(v), { anchor: "middle" }) : "")).join("");
+  F.out += refLine(BX0 + LW.axis, Y(1), BX1, Y(1));
+  S.forEach(s => { const st = STY[s.style], pts = s.T.map((t, j) => [X(t), Y(s.rel[j])]);
+    F.out += polyline(pts, st.c, { w: 0.6 * PT, cls: "dl" });
+    pts.forEach(([x, y], j) => { F.out += marker(st.m, x, y, st.c, st.fill, 1.2);
+      F.hits += hit(x, y, `<b>${s.label}</b> (${s.design}), protocol of ${s.example}<br>${s.T[j]} °C: median EOL ${efcs(s.eol_med[j])} EFC (${s.n[j]} cell${s.n[j] > 1 ? "s" : ""}), ${fmt(s.rel[j])} × the 25 °C value` +
+        (s.soh_loss_10efc.length ? `<br>median SOH loss over the first 10 EFC ${s.soh_loss_10efc[j].toFixed(4)}` : ""), 0.8); }); });
+  F.out += T((BX0 + BX1) / 2, XT1, "Temperature (°C)", { anchor: "middle" }) + yLabel(BX0 - 8.6, Y0A, Y1A, "EOL / EOL at 25 °C");
+  const labs = [...new Map(S.map(s => [s.style, s.label])).entries()].sort((a, b) => a[0] - b[0]);
+  labs.forEach(([k, lab], i) => { const st = STY[k], y = Y0A + 2.0 + i * 3.4;
+    F.out += `<g class="own">${polyline([[BLX, y], [BLX + 5, y]], st.c, { w: 0.6 * PT, cls: "sw" })}${marker(st.m, BLX + 2.5, y, st.c, st.fill, 1.2)}${T(BLX + 6.2, y + 0.85, lab)}</g>`; }); }
+
+{ const s = D.syn;
+  F.out += `<g class="pair">${F.title(ML, R2, "c", "Simulated twins, one design and protocol")}</g>`;
+  pairPlot({ cells: s.twins.map(c => ({ tr: c.traj, eol: c.eol, tip: `<b>Simulated twin</b><br>EOL ${efcs(c.eol)} EFC · input distance ${c.D.toFixed(2)}${c.pfn ? `<br>BattPFN (own input): median ${efcs(c.pfn[1])}, 80% interval ${efcs(c.pfn[0])}–${efcs(c.pfn[2])} EFC` : ""}` })),
+    sh: s.shared, pfn: { q10: s.pfn_input[0], q50: s.pfn_input[1], q90: s.pfn_input[2] }, w: 0.4 * PT, op: 0.55, dark: 0.45, src: s,
+    tipS: `<b>BattPFN</b>, <i>k</i> = 0, <i>h</i> = 10 EFC, input of one repeat measurement of the base cell (${s.family}, ${Math.round(s.T_C)} °C)<br>predicted EOL median ${efcs(s.pfn_input[1])}, 80% interval ${efcs(s.pfn_input[0])}–${efcs(s.pfn_input[2])} EFC<br>${s.n_twin} twins (${s.twins.length} drawn): EOL 10–90% ${efcs(s.eol_twin[1])}–${efcs(s.eol_twin[3])}, range ${efcs(s.eol_twin[0])}–${efcs(s.eol_twin[4])} EFC; share inside the interval ${fmt(s.cov_shared)}` + ST.tip(s).replace(/\n/g, "<br>") },
+    Y0C, Y1C, XT2); }
+
+{ const B = D.bases, rows = B.rows.slice().sort((a, b) => (a.eol_twin[3] / a.eol_twin[1]) - (b.eol_twin[3] / b.eol_twin[1]));
+  F.out += `<g class="pair">${F.title(DX0 - 9.0, R2, "d", "All simulated base cells")}</g>`;
+  const X0 = 0.05, X1 = 50, X = logs(X0, X1, DX0, DX1), n = rows.length, pitch = (Y1C - Y0C - 1.2) / n, yr = i => Y0C + 0.6 + (i + 0.5) * pitch;
+  const XE = lin(0, 1, EX0, EX1);
+  F.out += frameAxes(DX0, DX1, Y0C, Y1C) + frameAxes(EX0, EX1, Y0C, Y1C);
+  F.out += logTicks(X0, X1, [1]).map(v => `<path d="M${f(X(v))},${f(Y1C)}v${TL}" stroke="#000" stroke-width="${f(LW.axis)}"/>` + T(X(v), Y1C + TL + 2.6, String(v), { anchor: "middle" })).join("") +
+           logMinor(X0, X1).filter(v => ![0.1, 1, 10].includes(v)).map(v => `<path d="M${f(X(v))},${f(Y1C)}v${TL * 0.55}" stroke="#000" stroke-width="${f(LW.axis * 0.8)}"/>`).join("");
+  F.out += [0, 0.5, 1].map(v => `<path d="M${f(XE(v))},${f(Y1C)}v${TL}" stroke="#000" stroke-width="${f(LW.axis)}"/>` + T(XE(v), Y1C + TL + 2.6, v === 0.5 ? "0.5" : String(v), { anchor: "middle" })).join("");
+  F.out += refLine(X(1), Y0C, X(1), Y1C - LW.axis) + refLine(XE(0.8), Y0C, XE(0.8), Y1C - LW.axis);
+  rows.forEach((r, i) => { const m = r.eol_twin[2], y = yr(i), dd = 0;
+    const tw = `<path d="M${f(X(r.eol_twin[1] / m))},${f(y)}H${f(X(r.eol_twin[3] / m))}" stroke="${TWC}" stroke-width="${f(2.6 * PT)}"/>`;
+    const pf = `<path d="M${f(X(Math.max(X0, r.pfn[0] / m)))},${f(y)}H${f(X(Math.min(X1, r.pfn[2] / m)))}" stroke="${COL}" stroke-width="${f(1.0 * PT)}"/>` +
+               `<path d="M${f(X(r.pfn[1] / m))},${f(y - 0.45)}V${f(y + 0.45)}" stroke="${COL}" stroke-width="${f(0.75 * PT)}"/>`;
+    F.out += ST.mark(B, tw + pf) + ST.mark(B, `<circle class="mk" cx="${f(XE(r.cov))}" cy="${f(y)}" r="0.42" fill="${COL}"/>`);
+    if (r.pfn[2] / m > X1) F.out += clipMark(DX1, y + dd);
+    const tip = `<b>Base cell ${r.base}</b>: ${r.family}, ${Math.round(r.T_C)} °C · ${r.n_twin} twins<br>twin EOL 10–90% ${efcs(r.eol_twin[1])}–${efcs(r.eol_twin[3])} EFC (median ${efcs(m)}); repeat measurements of the base cell ${efcs(r.eol_rep[1])}–${efcs(r.eol_rep[3])}<br>BattPFN 80% interval (shared input) ${efcs(r.pfn[0])}–${efcs(r.pfn[2])} EFC, median ${efcs(r.pfn[1])}<br>share of twins inside ${fmt(r.cov)}`;
+    F.hits += hit(X(Math.sqrt(r.eol_twin[1] * r.eol_twin[3]) / m), y, tip, 0.7) + hit(XE(r.cov), y, tip, 0.6); });
+  F.out += T((DX0 + DX1) / 2, XT2, "EOL / median twin EOL", { anchor: "middle" }) + T((EX0 + EX1) / 2, XT2, "Twins inside", { anchor: "middle" });
+  F.out += yLabel(DX0 - 3.2, Y0C, Y1C, "Base cells"); }
+
+{ const y = KEY, sw = 5; const items = [
+    { label: "First 10 EFC", draw: x => `<path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="#000" stroke-width="${f(thick)}" stroke-linecap="round"/>` },
+    { label: "Later record", draw: x => `<path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="${FUTC}" stroke-width="${f(0.5 * PT)}"/>` },
+    { label: "BattPFN, 80% interval", draw: x => `<rect x="${f(x)}" y="${f(y - 0.95)}" width="${sw}" height="1.9" rx="0.35" fill="${BAND}" fill-opacity="0.62"/><path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="${COL}" stroke-width="${f(LW.data)}"/>` },
+    { label: "Predicted EOL, 80% interval", draw: x => `<path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="${COL}" stroke-width="${f(1.4 * PT)}"/><path d="M${f(x + sw / 2)},${f(y - 0.75)}V${f(y + 0.75)}" stroke="${COL}" stroke-width="${f(0.75 * PT)}"/>` },
+    { label: "End of life", draw: x => `<path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="#555" stroke-width="${f(0.6 * PT)}" stroke-dasharray="1.4 0.9"/>${eolC(x + sw / 2, y)}` },
+    { label: "Twin EOL, 10–90%", draw: x => `<path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="${TWC}" stroke-width="${f(2.6 * PT)}"/>` },
+  ];
+  const tg = 1.0, wid = items.map(o => textWidth(o.label)), ink = wid.reduce((s, w) => s + sw + tg + w, 0), gap = 3.6;
+  let x = (ML + MR) / 2 - (ink + gap * (items.length - 1)) / 2;
+  items.forEach((o, i) => { F.out += `<g class="own">${o.draw(x)}${T(x + sw + tg, y + 0.85, o.label)}</g>`; x += sw + tg + wid[i] + gap; }); }
+
+F.finish();
+ST.apply(document.querySelector("#fig svg")); ST.key(D, document.getElementById("wrap"));
+</script>
+</body></html>

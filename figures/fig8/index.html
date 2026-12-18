@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<!-- Fig. 8 In-context inference versus fine-tuning. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. 8 In-context inference versus fine-tuning.</title>
+<style>
+ body{margin:0;padding:16px;background:#fff;font-family:"Liberation Sans",Arial,sans-serif}
+ #wrap{position:relative;width:171mm}
+ #fig svg{width:171mm;height:auto;display:block}
+ #tip{position:absolute;pointer-events:none;background:#fff;border:0.5px solid #333;border-radius:4px;padding:3px 6px;font:11px "Liberation Sans",Arial,sans-serif;color:#000;display:none;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.15);line-height:1.35}
+ .hit{cursor:crosshair}
+ #check{font:11px monospace;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="wrap"><div id="fig"></div><div id="tip"></div></div><pre id="check"></pre><pre id="axes" style="display:none"></pre><pre id="abox" style="display:none"></pre>
+<script type="module">
+const fmtN = v => { const s = v.toLocaleString("en-US"), d = s.replace(/,/g, ""); return /^-?\d{1,4}(\.\d+)?$/.test(d) ? d : s.replace(/,/g, "\u00a0"); };
+
+import { PT, LW, METHOD, T, f, lin, logs, logTicks, logMinor, linTicks, marker, polyline, band, whisker, hit,
+         swatch, scaffold, frameAxes, yTicks, grid, yLabel, textWidth } from "../common/lib.js";
+import * as ST from "../common/status.js";
+
+await document.fonts.ready;
+const QS = new URLSearchParams(location.search); const FIG_H = QS.get("h") === "100" ? 100 : 10;
+const SRC = QS.get("data") || "data.json";
+const D = await (await fetch(SRC)).json();
+const META = D.meta;
+if (!QS.get("data") && (META.fig_h ?? 100) !== FIG_H) throw new Error(`data file is for h = ${META.fig_h}, page asked for h = ${FIG_H}`);
+const UC = QS.get("uc");
+const PAGE = QS.get("page") === "instab" ? "instab" : QS.get("page") === "cand" ? "cand" : UC ? "uc" : "main";
+const CCASE = UC || QS.get("c") || META.c_case || "pooled";
+const OWN = { k: {} };
+const DISP = { "Foundation model": "Pretrained foundation model", "Foundation model, fine-tuned": "Fine-tuned foundation model" };
+const DN = m => DISP[m] ?? META.display?.[m] ?? m;
+const stip = r => ST.tip(r).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+const fmt = (v, d = 4) => v == null ? "–" : (+v).toFixed(d);
+const tint = (hex, a) => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return "#" + c.map(v => Math.round(255 - (255 - v) * a).toString(16).padStart(2, "0")).join(""); };
+const BANDC = b => METHOD[b].band || tint(METHOD[b].col, 0.3);
+const DASH = { h: "0.7 0.6", eol: "1.2 0.8", fut: "0.25 0.75", ref: "1.2 0.8" };
+const niceStep = (span, n) => { const r = span / n, p = 10 ** Math.floor(Math.log10(r)), m = r / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
+const tickLab = v => v === 0 ? "0" : String(+v.toPrecision(2));
+const REFL = "#7a828a";
+const CHANCE = tint("#2BA37A", 0.2), SHIFT = "#e9ebee";
+const FTC = METHOD["Foundation model, fine-tuned"].col;
+const mOf = (b, k) => b === "Foundation model" && k > 0 ? "Foundation model, fine-tuned" : b;
+const CNAME = Object.fromEntries((META.cases || []).map(c => [c.id, c.name]));
+
+const W = 171, ML = 2.0, MR = 169.0;
+const TA = 4.6;
+const HA1 = 8.8, HA2 = 11.8;
+const PHA = 17.0, CX0 = ML + 11.2, PWA = 42.5, GXA = 6.5, CXA = [CX0, CX0 + PWA + GXA];
+const AROW = [{ lab: 15.8, p0: 17.8 }, { lab: 43.2, p0: 45.4 }]; AROW.forEach(r => r.p1 = r.p0 + PHA);
+const AXL = AROW[1].p1 + 7.2;
+const EX0 = 120.4, EX1 = MR - 0.6;
+const TB = AXL + 8.6, GB = TB + 5.0, RP0 = GB + 2.2, RPH = 25.2, RP1 = RP0 + RPH;
+const CLX = ML + 27.5;
+const C0 = CLX + 1.6, C1 = 69.0;
+const SL0 = 75.0, SL1 = 104.0;
+const DC0 = 122.0, DC1 = EX1;
+const XT = RP1 + 3.4, XTL = RP1 + 7.2, XTL2 = XTL + 3.1;
+const LGY = XTL2 + 5.6, LGD = 3.6;
+const IX = [14.0, 68.5, 123.0], IW = 45.4, IY0 = 9.6, IPH = 25.2, IRH = IPH + 17.0;
+const H = PAGE === "instab" ? +(IY0 + IRH + IPH + 10.0).toFixed(1) : +(LGY + 3 * LGD + 2.6).toFixed(1);
+const F = scaffold(W, H);
+
+const NICE = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+const niceUp = v => { const p = 10 ** Math.floor(Math.log10(v)); return NICE.map(m => m * p).find(x => x >= v - 1e-9); };
+const inAxes = (pts, ymin, xmax) => { const o = []; for (let j = 0; j < pts.length; j++) { const [e, s] = pts[j];
+  if (s >= ymin && e <= xmax) { o.push([e, s]); continue; }
+  if (j > 0) { const [e0, s0] = pts[j - 1], wy = s < ymin ? (s0 - ymin) / (s0 - s) : 1, wx = e > xmax ? (xmax - e0) / (e - e0) : 1, w = Math.min(wy, wx);
+    o.push([e0 + w * (e - e0), s0 + w * (s - s0)]); } break; } return o; };
+const head = (x, y, c) => `<path class="ah" d="M${f(x - 1.0)},${f(y - 0.6)}L${f(x)},${f(y)}L${f(x - 1.0)},${f(y + 0.6)}" fill="none" stroke="${c}" stroke-width="${f(0.8 * PT)}"/>`;
+const ORDER_A = ["BattPFN", "Foundation model"];
+const ROWNAME = { manufacturing: "Manufacturing variation", current: "Current profile change" };
+function exampleRow(EX, ri) {
+  const R0 = AROW[ri], P0 = R0.p0, P1 = R0.p1;
+  F.out += T(CXA[0], R0.lab, `*${ROWNAME[EX.case] ?? EX.case_name}*, $k$ = ${EX.k ?? EX.runs[0].k}`);
+  const q = EX.record.query.map(p => [p[0], p[1]]);
+  const refs = EX.record.refs ? Object.entries(EX.record.refs).map(([n, t]) => [n, t.map(p => [p[0], p[1]])]) : [[EX.ref, EX.record.ref.map(p => [p[0], p[1]])]];
+  const xRaw = EX.eol != null ? 1.9 * EX.eol : Math.max(q.at(-1)[0], ...EX.runs.map(r => r.eol_q[1])) * 1.08;
+  const xMax = EX.xmax ?? niceUp(xRaw);
+  const XSTEP = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(L => xMax / L <= 3 + 1e-9);
+  const y0 = 0.765, yTop = Math.ceil(Math.max(...q.map(p => p[1]), ...refs.flatMap(([, t]) => t.filter(p => p[0] <= xMax).map(p => p[1]))) * 50) / 50, y1 = yTop + 0.045;
+  const yt = linTicks(0.8, y1, 0.1);
+  ORDER_A.forEach((b, i) => {
+    const r = EX.runs.find(x => x.base === b), m = r.method, st = METHOD[m], ft = b !== "BattPFN";
+    const px0 = CXA[i], px1 = px0 + PWA, X = lin(0, xMax, px0, px1), Y = lin(y0, y1, P1, P0);
+    let s = grid(px0, px1, Y, yt) + frameAxes(px0, px1, P0, P1) + yTicks(px0, Y, yt, v => v.toFixed(1), linTicks(0.85, y1, 0.1).filter(v => !yt.includes(v)), { labels: i === 0 });
+    const xt = linTicks(0, xMax, XSTEP / 2);
+    s += xt.map(v => { const lab = Math.abs(v / XSTEP - Math.round(v / XSTEP)) < 1e-9;
+      return `<path d="M${f(X(v))},${f(P1)}v${lab ? 0.8 : 0.45}" stroke="#000" stroke-width="${f(LW.axis)}"/>` + (lab ? T(X(v), P1 + 3.4, fmtN(v), { anchor: "middle" }) : ""); }).join("");
+    if (ri === 0) {
+      s += `<g class="own">${marker(st.mk, px0 + 0.9, HA1 - 0.85, st.col, st.fill)}${T(px0 + 2.4, HA1, `*${ft ? "Fine-tuned foundation model" : "BattPFN"}*`)}</g>`;
+      s += T(px0, HA2, ft ? "fine-tuned on the reference cells" : "reference cells in context");
+    }
+    s += `<path d="M${f(px0 + LW.axis)},${f(Y(0.8))}H${f(px1)}" stroke="#000" stroke-width="${f(LW.thin)}" stroke-dasharray="${DASH.eol}"/>`;
+    s += `<path d="M${f(X(EX.h))},${f(P0)}V${f(P1)}" stroke="#000" stroke-width="${f(LW.thin)}" stroke-dasharray="${DASH.h}"/>`;
+    const clip = `clipA${ri}${i}`;
+    F.defs += `<clipPath id="${clip}"><rect x="${f(px0)}" y="${f(P0)}" width="${f(PWA)}" height="${f(Y(0.8) - P0)}"/></clipPath>`;
+    refs.forEach(([, t]) => { s += `<g class="ref">${polyline(inAxes(t, y0, xMax).map(p => [X(p[0]), Y(p[1])]), REFL, { w: 0.75 * PT, cls: "rf" })}</g>`; });
+    const dn = r.dense;
+    s += ST.mark(r, `<g clip-path="url(#${clip})">` + band(dn.filter(p => p[0] <= xMax * 1.02).map(p => [X(p[0]), Y(Math.max(p[1], y0 - 0.01)), Y(Math.max(p[3], y0 - 0.01))]), BANDC(b), b === "BattPFN" ? 0.75 : 0.6) + `</g>`);
+    const med = []; let past = null;
+    for (let j = 0; j < dn.length; j++) { const p = dn[j];
+      if (p[2] < 0.8) { if (j) { const pa = dn[j - 1], t = pa[0] + (p[0] - pa[0]) * (pa[2] - 0.8) / (pa[2] - p[2]); if (t <= xMax) med.push([X(t), Y(0.8)]); } break; }
+      if (p[0] > xMax) { const pa = dn[j - 1], u = (xMax - pa[0]) / (p[0] - pa[0]), yv = pa[2] + u * (p[2] - pa[2]); med.push([X(xMax), Y(yv)]); past = Y(yv); break; }
+      med.push([X(p[0]), Y(p[2])]); }
+    s += ST.mark(r, polyline(med, st.col, { w: LW.data * 1.15, dash: METHOD[b].dash }));
+    if (past != null) s += head(px1, past, st.col);
+    const [e10, e50, e90] = r.eol_q, yb = Y(0.8) + 1.5;
+    const xa = X(Math.max(e10, 0)), xb = Math.min(X(e90), px1);
+    if (xa < px1) s += ST.mark(r, `<path d="M${f(xa)},${f(yb)}H${f(xb)}" stroke="${st.col}" stroke-width="${f(1.3 * PT)}" stroke-linecap="butt"/>`);
+    if (e90 > xMax && xa < px1) s += head(px1, yb, st.col);
+    if (e50 <= xMax) s += ST.mark(r, `<path d="M${f(X(e50))},${f(yb - 0.9)}v1.8" stroke="${st.col}" stroke-width="${f(1.1 * PT)}"/>`);
+    else s += head(px1, yb, st.col);
+    if (EX.eol) s += `<path d="M${f(X(EX.eol))},${f(Y(0.8) - 1.1)}v2.2" stroke="#000" stroke-width="${f(1.1 * PT)}"/>`;
+    s += polyline(inAxes(q.filter(p => p[0] <= EX.h + 1e-9), y0, xMax).map(p => [X(p[0]), Y(p[1])]), "#000", { w: 1.5 * PT });
+    s += polyline(inAxes(q.filter(p => p[0] >= EX.h - 1e-9), y0, xMax).map(p => [X(p[0]), Y(p[1])]), "#000", { w: 1.1 * PT, dash: DASH.fut, cls: "dl fut" });
+    F.hits += hit((px0 + px1) / 2, P0 + 3, `<b>${ft ? "Fine-tuned foundation model" : "BattPFN"}</b>, <i>k</i> = ${r.k}${ft ? ` (fine-tuned on the ${r.k} reference cell${r.k > 1 ? "s" : ""}, lr 3e-4, 100 steps)` : " (in context)"}` +
+      `<br>${ROWNAME[EX.case] ?? ""} · query ${EX.q} (${EX.family}); reference${refs.length > 1 ? "s" : ""} ${refs.map(x => x[0]).join(", ")}` +
+      `<br>SOH CRPS ${fmt(r.soh_crps)} (full predictive distribution, envelope label); 80% band holds ${(100 * r.env_cov80).toFixed(0)}% of the future points` +
+      `<br>predicted EOL median ${e50.toFixed(0)} EFC, 80%: ${e10.toFixed(0)}–${e90.toFixed(0)}` + (EX.eol ? ` (measured ${EX.eol.toFixed(0)}; log-EOL CRPS ${fmt(r.eol_crps, 3)})` : "") + stip(r), 1.4);
+    F.out += s;
+  });
+  F.out += yLabel(CXA[0] - 7.6, P0, P1, "SOH");
+}
+if (PAGE === "main" || PAGE === "cand") {
+  F.out += `<g class="pair">${F.title(CXA[0] - 11.2, TA, "a", "Example predictions: in context versus fine-tuning")}</g>`;
+  (D.a2 || []).slice(0, 2).forEach((EX, ri) => exampleRow(EX, ri));
+  F.out += T((CXA[0] + CXA[1] + PWA) / 2, AXL, "Cycles (EFC)", { anchor: "middle" });
+}
+
+const KB = META.ks_pool ?? [0, 2, 4];
+const XKb = (x0, x1) => k => x0 + 2.4 + KB.indexOf(k) / Math.max(KB.length - 1, 1) * (x1 - x0 - 4.8);
+const DXM = { "General PFN": 0, "Foundation model": 0.6, "BattPFN": -0.6 };
+function kPlotPool(met, x0, x1, py0, py1, labels) {
+  const recs = (D.pool4 || []).filter(r => r.metric === met && KB.includes(r.k));
+  const X = XKb(x0, x1);
+  const kt = KB.map(k => `<path d="M${f(X(k))},${f(py1)}v0.7" stroke="#000" stroke-width="${f(LW.axis)}"/>` + (labels ? T(X(k), py1 + 3.3, String(k), { anchor: "middle" }) : "")).join("");
+  const LOG = met === "crps_eol";
+  let d0 = 0, d1, ticks, minor, Y;
+  if (LOG) {
+    const lo = Math.min(...recs.map(r => r.lo)), hi = Math.max(...recs.map(r => r.hi));
+    d0 = [1, 2, 5].map(m => m * 10 ** Math.floor(Math.log10(lo / 1.15))).filter(v => v <= lo / 1.15).at(-1);
+    d1 = [1, 2, 5, 10].map(m => m * 10 ** Math.floor(Math.log10(hi * 1.1))).find(v => v >= hi * 1.1);
+    ticks = logTicks(d0, d1, [1, 2, 5]); minor = []; Y = logs(d0, d1, py1, py0);
+  } else {
+    const own = Math.max(...recs.map(r => r.hi)) * 1.04, st0 = niceStep(own, 3); d1 = Math.ceil(own / st0 - 1e-9) * st0;
+    ticks = linTicks(0, d1, st0); minor = linTicks(0, d1, st0 / 2).filter(v => !ticks.some(t => Math.abs(t - v) < 1e-12));
+    Y = lin(0, d1, py1, py0);
+  }
+  OWN.k[`pool:${met}`] = [d0, d1];
+  let s = grid(x0, x1, Y, ticks) + frameAxes(x0, x1, py0, py1) + yTicks(x0, Y, ticks, tickLab, minor) + kt, back = "", top = "";
+  for (const b of ["Foundation model", "BattPFN"]) {
+    const rs = KB.map(k => recs.find(r => r.method === b && r.k === k)).filter(Boolean), sb = METHOD[b];
+    const P = rs.map(r => ({ r, x: X(r.k) + DXM[b], y: Y(r.est) }));
+    back += polyline(P.map(p => [p.x, p.y]), sb.col, { dash: sb.dash });
+    P.forEach(({ r, x, y }) => { const sm = METHOD[mOf(b, r.k)];
+      back += whisker(x, Y(Math.max(r.lo, d0)), Y(Math.min(r.hi, d1)), sm.col);
+      top += marker(sm.mk, x, y, sm.col, sm.fill, 1.3);
+      const d = met === "crps_soh" ? 4 : 3, nm = b === "BattPFN" ? "BattPFN" : (r.k ? "Fine-tuned foundation model" : "Pretrained foundation model");
+      F.hits += hit(x, y, `<b>${nm}</b>, <i>k</i> = ${r.k}: ${met === "crps_soh" ? "SOH CRPS" : "log-EOL CRPS"} ${fmt(r.est, d)} [95% CI ${fmt(r.lo, d)}–${fmt(r.hi, d)}]` +
+        `<br>four use cases, equal weight (manufacturing ${fmt(r.per_case.manufacturing, d)}, formation ${fmt(r.per_case.formation, d)}, current ${fmt(r.per_case.current, d)}, temperature ${fmt(r.per_case.temperature, d)}); full predictive distribution` +
+        (b === "BattPFN" ? `<br>paired difference BattPFN − foundation model ${fmt(r.diff.est, d)} [${fmt(r.diff.lo, d)}, ${fmt(r.diff.hi, d)}]` : "") + `<br>source: ${META.sources_v2?.b ?? ""}`, 0.9); });
+  }
+  F.out += s + back + top;
+}
+if (PAGE === "main") {
+F.out += `<g class="pair">${F.title(EX0 - 11.0, TA, "b", "Accuracy")}</g>`;
+{
+  let kx = EX0 - 11.0 + 3.0; const ky = HA1 - 0.85;
+  const items = [["BattPFN", "BattPFN"], ["Foundation model, fine-tuned", "Real-data foundation model"]];
+  let kg = "";
+  items.forEach(([m, lb]) => { kg += marker(METHOD[m].mk, kx + 0.9, ky, METHOD[m].col, true, 1.3) + T(kx + 2.4, HA1, lb); kx += 2.4 + textWidth(lb, 7) + 4.0; });
+  F.out += `<g class="own">${kg}</g>`;
+}
+F.out += T((EX0 + EX1) / 2, AROW[0].lab, "SOH CRPS", { anchor: "middle" }) + T((EX0 + EX1) / 2, AROW[1].lab, "Log-EOL CRPS", { anchor: "middle" });
+kPlotPool("crps_soh", EX0, EX1, AROW[0].p0, AROW[0].p1, false);
+kPlotPool("crps_eol", EX0, EX1, AROW[1].p0, AROW[1].p1, true);
+F.out += T((EX0 + EX1) / 2, AXL, "Reference cells, $k$", { anchor: "middle" });
+}
+
+const MODS = ["BattPFN", "General PFN", "Foundation model"];
+const DY = { "BattPFN": -1.25, "General PFN": 0, "Foundation model": 1.25 };
+const INFO = (D.ident_info || []).filter(r => r.case === CCASE);
+const CLS = (META.c_classes || []).filter(c => INFO.some(r => r.cls === c.id)).map(c => c.name === "Query only" ? { ...c, name: "Query alone" } : c);
+const RY = i => RP0 + (i + 0.5) * RPH / CLS.length;
+const rowGrid = (x0, x1, ys) => ys.map(y => `<path d="M${f(x0 + LW.axis)},${f(y)}H${f(x1)}" stroke="#eef0f3" stroke-width="${f(0.35 * PT)}"/>`).join("");
+const hwhisker = (x0, x1, y, c) => `<path class="wh" d="M${f(x0)},${f(y)}H${f(x1)}" stroke="${c}" stroke-width="${f(LW.thin)}" stroke-linecap="butt"/>`;
+const xTicksAt = (X, py1, ticks, minor, lab) => ticks.map(v => `<path d="M${f(X(v))},${f(py1)}v0.8" stroke="#000" stroke-width="${f(LW.axis)}"/>` + T(X(v), py1 + 3.4, lab(v), { anchor: "middle" })).join("") +
+  minor.map(v => `<path d="M${f(X(v))},${f(py1)}v0.45" stroke="#000" stroke-width="${f(LW.axis * 0.8)}"/>`).join("");
+const xAxisTicks = (X, ticks, minor, lab) => xTicksAt(X, RP1, ticks, minor, lab);
+const vgridAt = (X, ticks, py0, py1) => ticks.map(v => `<path d="M${f(X(v))},${f(py0)}V${f(py1 - LW.axis)}" stroke="#e4e7eb" stroke-width="${f(0.35 * PT)}"/>`).join("");
+const vgrid = (X, ticks) => vgridAt(X, ticks, RP0, RP1);
+const markFor = (b, cls) => METHOD[mOf(b, cls === "query_only" ? 0 : 1)];
+const CASEN = { manufacturing: "Manufacturing variation", formation: "Formation change", current: "Current profile change", temperature: "Temperature change", pooled: "All evaluation data" };
+function dotRows(x0, x1, X, val, lo, hi, tipf) {
+  let back = "", top = "";
+  for (const b of MODS) {
+    const P = CLS.map((c, i) => { const r = INFO.find(x => x.method === b && x.cls === c.id); return r ? { r, c, x: X(val(r)), y: RY(i) + DY[b] } : null; }).filter(Boolean);
+    const sb = METHOD[b];
+    back += polyline(P.map(p => [p.x, p.y]), sb.col, { w: LW.thin, dash: sb.dash });
+    P.forEach(p => { const sm = markFor(b, p.c.id);
+      back += hwhisker(X(lo(p.r)), X(hi(p.r)), p.y, sm.col);
+      top += marker(sm.mk, p.x, p.y, sm.col, sm.fill, 1.2);
+      F.hits += hit(p.x, p.y, tipf(p.r, b), 0.8); });
+  }
+  return back + top;
+}
+const mname = (b, cls) => b === "Foundation model" ? (cls === "query_only" ? "Pretrained foundation model" : "Fine-tuned foundation model") : b;
+if (PAGE === "main" || PAGE === "uc") {
+  const UCL = { current: "a", temperature: "b" };
+  F.out += `<g class="pair">${UC ? F.title(ML, TB, UCL[UC] ?? "a", CASEN[CCASE]) : F.title(ML, TB, "c", "Information response and overconfidence")}</g>`;
+  CLS.forEach((c, i) => { F.out += T(CLX, RY(i) + 0.85, c.name, { anchor: "end" }); });
+  {
+    const lo = Math.min(...INFO.map(r => r.width_lo)), hi = Math.max(...INFO.map(r => r.width_hi));
+    const d0 = 10 ** Math.floor(Math.log10(lo / 1.05)), d1 = [1, 2, 5, 10].map(m => m * 10 ** Math.floor(Math.log10(hi * 1.05))).find(v => v >= hi * 1.05);
+    const X = logs(d0, d1, C0, C1), ticks = logTicks(d0, d1, [1]), minor = logMinor(d0, d1).filter(v => !ticks.some(t => Math.abs(t - v) < 1e-9));
+    OWN.k[`c:${CCASE}`] = [d0, d1];
+    F.out += vgrid(X, ticks) + rowGrid(C0, C1, CLS.map((_, i) => RY(i))) + frameAxes(C0, C1, RP0, RP1) + xAxisTicks(X, ticks, minor, v => fmtN(v));
+    F.out += dotRows(C0, C1, X, r => r.width, r => r.width_lo, r => r.width_hi, (r, b) => `<b>${mname(b, r.cls)}</b> · ${CASEN[CCASE]} · ${r.cname}` +
+      `<br>80% lifetime range EOL90/EOL10 = ${r.width.toFixed(1)} [95% CI ${r.width_lo.toFixed(1)}–${r.width_hi.toFixed(1)}] (design-balanced mean of ln(EOL90/EOL10), exponentiated)` +
+      `<br>80% lifetime interval holds ${(100 * r.cov.est).toFixed(0)}% of measured lifetimes [${(100 * r.cov.lo).toFixed(0)}–${(100 * r.cov.hi).toFixed(0)}%] (${r.cov.nq} cells with a measured EOL)` +
+      `<br>${r.n_designs} designs · ${r.n_cells} query cells · ${r.n_rows} predictions${r.cases ? " · use cases: " + r.cases.map(c => CASEN[c]).join(", ") : ""}`);
+    F.out += T((C0 + C1) / 2, XTL, "80% lifetime range, EOL~90~/EOL~10~", { anchor: "middle" });
+  }
+  {
+    const binq = (n, p, q) => { let pk = (1 - p) ** n, c = pk; for (let k = 0; k <= n; k++) { if (c >= q - 1e-12) return k; pk *= (n - k) / (k + 1) * p / (1 - p); c += pk; } return n; };
+    const X = lin(0, 1, SL0 + 1.2, SL1 - 1.2), ticks = [0, 0.2, 0.4, 0.6, 0.8, 1], minor = linTicks(0, 1, 0.1).filter(v => !ticks.some(t => Math.abs(t - v) < 1e-9));
+    const BAND = CLS.map((c, i) => { const n = Math.max(...INFO.filter(r => r.cls === c.id).map(r => r.z1.nq));
+      return { cls: c.id, name: c.name, n, lo: binq(n, 0.2, 0.025) / n, hi: binq(n, 0.2, 0.975) / n, y0: RP0 + i * RPH / CLS.length, y1: RP0 + (i + 1) * RPH / CLS.length }; });
+    OWN.k.z1band = BAND.map(b => ({ cls: b.cls, n: b.n, lo: +b.lo.toFixed(4), hi: +b.hi.toFixed(4) }));
+    F.out += BAND.map(b => `<rect x="${f(X(b.lo))}" y="${f(b.y0)}" width="${f(X(b.hi) - X(b.lo))}" height="${f(b.y1 - b.y0)}" fill="${CHANCE}"/>`).join("");
+    BAND.forEach(b => { F.hits += hit((X(b.lo) + X(b.hi)) / 2, b.y0 + 0.9, `${b.name}: an honest 80% interval gives a share between ${b.lo.toFixed(2)} and ${b.hi.toFixed(2)} in 95% of samples of ${b.n} cells (binomial, p = 0.20)`, 0.7); });
+    F.out += rowGrid(SL0, SL1, CLS.map((_, i) => RY(i))) + frameAxes(SL0, SL1, RP0, RP1) + xAxisTicks(X, ticks, minor, v => v === 0 ? "0" : v === 1 ? "1" : v.toFixed(1));
+    F.out += `<path d="M${f(X(0.2))},${f(GB + 0.8)}V${f(RP1 - LW.axis)}" stroke="#444" stroke-width="${f(LW.thin)}"/>`;
+    F.out += T(X(0.2), GB, "Nominal", { anchor: "middle" });
+    F.out += dotRows(SL0, SL1, X, r => r.z1.est, r => r.z1.lo, r => r.z1.hi, (r, b) => `<b>${mname(b, r.cls)}</b> · ${CASEN[CCASE]} · ${r.cname}` +
+      `<br>share of measured lifetimes outside the 80% interval by more than its half-width (z > 1): ${r.z1.est.toFixed(2)} [95% CI ${r.z1.lo.toFixed(2)}–${r.z1.hi.toFixed(2)}] (nominal 0.20); z > 2: ${r.z2.est.toFixed(2)}` +
+      `<br>z = |ln(median EOL / measured EOL)| / (half-width of ln(EOL90/EOL10)); ${r.z1.nq} cells with a measured EOL, ${r.z1.nd} designs`);
+    F.out += T((SL0 + SL1) / 2, XTL, "Lifetime error above the", { anchor: "middle" }) + T((SL0 + SL1) / 2, XTL2, "interval half-width (share)", { anchor: "middle" });
+  }
+}
+
+if (PAGE === "main") {
+  const KD = [2, 4], DODGE = { 2: 1 / 1.03, 4: 1.03 };
+  const T_ = (m, k) => (D.cost_time || []).find(r => r.method === m && r.k === k);
+  const A_ = (b, k) => (D.pool4 || []).find(r => r.metric === "crps_eol" && r.method === b && r.k === k);
+  const P = [];
+  for (const [b, m] of [["BattPFN", "BattPFN"], ["Foundation model", "Foundation model, fine-tuned"]])
+    for (const k of KD) { const t = T_(m, k), a = A_(b, k); if (t && a) P.push({ b, m, k, t, a }); }
+  const x0 = 0.001, x1 = 10, X = logs(x0, x1, DC0, DC1);
+  const yhi = Math.max(...P.map(p => p.a.hi)) * 1.08, st = niceStep(yhi, 4), y1 = Math.ceil(yhi / st - 1e-9) * st, Y = lin(0, y1, RP1, RP0);
+  const xt = logTicks(x0, x1, [1]), xm = logMinor(x0, x1).filter(v => !xt.some(t => Math.abs(t - v) < 1e-9)), yt = linTicks(0, y1, st);
+  OWN.k.cost = { x: [x0, x1], y: [0, y1] };
+  F.out += `<g class="pair">${F.title(DC0 - 12.0, TB, "d", "Cost of a prediction")}</g>`;
+  let s = vgrid(X, xt) + grid(DC0, DC1, Y, yt) + frameAxes(DC0, DC1, RP0, RP1) + xAxisTicks(X, xt.filter(v => v > x0 * 1.5), xm.concat([x0]), v => String(v)) + yTicks(DC0, Y, yt, tickLab, linTicks(0, y1, st / 2).filter(v => !yt.some(t => Math.abs(t - v) < 1e-12)));
+  let back = "", top = "";
+  for (const b of ["Foundation model", "BattPFN"]) {
+    const Q = P.filter(p => p.b === b).map(p => ({ ...p, x: X(p.t.median * DODGE[p.k]), y: Y(p.a.est) }));
+    const st_ = METHOD[mOf(b, 1)];
+    back += polyline(Q.map(q => [q.x, q.y]), st_.col, { w: LW.thin });
+    Q.forEach(q => {
+      back += whisker(q.x, Y(q.a.lo), Y(q.a.hi), st_.col);
+      top += marker(st_.mk, q.x, q.y, st_.col, st_.fill, 1.4);
+      const lab = `$k$ = ${q.k}`;
+      top += q.k === 2 ? T(q.x - 1.4, q.y + 0.85, lab, { anchor: "end" }) : T(q.x + 1.4, q.y + 0.85, lab);
+      const ms = v => v < 1 ? (v * 1000).toFixed(1) + " ms" : v.toFixed(2) + " s";
+      F.hits += hit(q.x, q.y, `<b>${b === "BattPFN" ? "BattPFN" : "Fine-tuned foundation model"}</b>, <i>k</i> = ${q.k}` +
+        `<br>time per prediction ${ms(q.t.median)} (IQR ${ms(q.t.q25)}–${ms(q.t.q75)}, ${q.t.n} cells; ${b === "BattPFN" ? "one prediction with the references in context" : "fine-tuning on the reference cells + the same prediction"})` +
+        `<br>log-EOL CRPS ${q.a.est.toFixed(3)} [95% CI ${q.a.lo.toFixed(3)}–${q.a.hi.toFixed(3)}], full predictive distribution, all evaluation data (= panel b)` +
+        `<br>${META.timing?.device ?? ""}`, 0.9);
+    });
+  }
+  const ratios = KD.map(k => T_("Foundation model, fine-tuned", k).median / T_("BattPFN", k).median);
+  const R = ratios.reduce((a, b) => a + b, 0) / ratios.length, RL = Math.round(R / 10) * 10;
+  OWN.k.cost_ratio = { per_k: ratios.map(v => +v.toFixed(1)), mean: +R.toFixed(1), label: RL };
+  const xa = X(T_("BattPFN", 2).median) , xb = X(T_("Foundation model, fine-tuned", 2).median);
+  const yb = Math.min(RP1 - 1.6, Y(Math.min(...P.map(p => p.a.lo))) + 7.0);
+  back += `<path class="lead" d="M${f(xa)},${f(yb - 0.9)}V${f(yb)}H${f(xb)}V${f(yb - 0.9)}" fill="none" stroke="#000" stroke-width="${f(LW.thin)}"/>`;
+  top += T((xa + xb) / 2, yb - 1.0, `≈${RL}×`, { anchor: "middle" });
+  F.out += s + back + top;
+  F.out += T((DC0 + DC1) / 2, XTL, "Time per prediction (s)", { anchor: "middle" });
+  F.out += yLabel(DC0 - 9.0, RP0, RP1, "Log-EOL CRPS");
+}
+
+function scatter(px0, px1, py0, py1, IN, dom, ylab) {
+  const { x0, x1, y0, y1 } = dom, X = logs(x0, x1, px0, px1), Y = logs(y0, y1, py1, py0);
+  const xt = logTicks(x0, x1, [1, 2, 5]), xm = logMinor(x0, x1).filter(v => !xt.some(t => Math.abs(t - v) < 1e-9));
+  const yt = logTicks(y0, y1, [1, 2, 5]), ym = logMinor(y0, y1).filter(v => !yt.some(t => Math.abs(t - v) < 1e-9));
+  const b1 = Math.min(x1, y1), a1 = Math.max(x0, y0);
+  let s = `<path d="M${f(X(a1))},${f(Y(a1))}L${f(X(b1))},${f(Y(b1))}L${f(px0)},${f(py0)}L${f(px0)},${f(Y(a1))}Z" fill="${SHIFT}"/>`;
+  s += vgridAt(X, xt, py0, py1) + grid(px0, px1, Y, yt) + frameAxes(px0, px1, py0, py1) + xTicksAt(X, py1, xt, xm, v => String(v)) + yTicks(px0, Y, yt, v => String(v), ym);
+  s += `<path class="dl" d="M${f(X(a1))},${f(Y(a1))}L${f(X(b1))},${f(Y(b1))}" stroke="#55595e" stroke-width="${f(LW.thin)}" stroke-dasharray="${DASH.ref}" fill="none"/>`;
+  s += T(X(b1) + 1.4, py0 + 2.4, "$ψ$ = 1");
+  let back = "", top = "";
+  const ORDER = ["Foundation model", "General PFN", "BattPFN"];
+  [...IN].sort((a, b) => (a.kind === "seed") - (b.kind === "seed") || ORDER.indexOf(a.method) - ORDER.indexOf(b.method)).forEach(r => {
+    const b = r.method, sm = METHOD[mOf(b, 1)], seed = r.kind === "seed", x = X(r.hw.est), y = Y(r.s.est);
+    back += hwhisker(X(Math.max(r.hw.lo, x0)), X(Math.min(r.hw.hi, x1)), y, sm.col) + whisker(x, Y(Math.max(r.s.lo, y0)), Y(Math.min(r.s.hi, y1)), sm.col);
+    top += marker(seed ? "diamond" : sm.mk, x, y, sm.col, seed ? true : sm.fill, 1.2);
+    F.hits += hit(x, y, `<b>${b === "Foundation model" ? "Fine-tuned foundation model" : b}</b> · ${seed ? `another fine-tuning seed, <i>k</i> = ${r.k}` : "other reference cells of the same condition"} · ${r.cases.map(c => CASEN[c]).join(", ")}` +
+      `<br>claimed half-width ${r.hw.est.toFixed(3)} [${r.hw.lo.toFixed(3)}–${r.hw.hi.toFixed(3)}]; shift ${r.s.est.toFixed(3)} [${r.s.lo.toFixed(3)}–${r.s.hi.toFixed(3)}]; r = ${r.r.est.toFixed(2)}; ${r.tasks} tasks`, 0.7);
+  });
+  s += back + top + T((px0 + px1) / 2, py1 + 7.2, "Claimed half-width, ln EOL", { anchor: "middle" });
+  if (ylab) s += T(px0 - 11.4, (py0 + py1) / 2, "Shift of the median", { anchor: "middle", rot: -90 }) + T(px0 - 8.3, (py0 + py1) / 2, "lifetime, ln EOL", { anchor: "middle", rot: -90 });
+  return s;
+}
+if (PAGE === "instab") {
+  const ALL = (D.ident_instab2 || []).filter(r => r.kind === "swap" || META.seed_available);
+  const up = v => [1, 2, 3, 5, 10].map(m => m * 10 ** Math.floor(Math.log10(v))).find(x => x >= v - 1e-12);
+  const dn = v => [1, 2, 5].map(m => m * 10 ** Math.floor(Math.log10(v))).filter(x => x <= v + 1e-12).at(-1);
+  const dom = { x0: Math.max(0.05, 0.8 * Math.min(0.1, dn(Math.min(...ALL.map(r => r.hw.lo)) / 1.1))), x1: Math.max(2, up(Math.max(...ALL.map(r => r.hw.hi)) * 1.05)),
+                y0: Math.min(0.02, dn(Math.min(...ALL.map(r => r.s.est)) / 1.25)), y1: Math.max(0.3, up(Math.max(...ALL.map(r => r.s.hi)) * 1.3)) };
+  OWN.k.instab = dom;
+  const PANELS = [["pooled", "a"], ["manufacturing", "b"], ["formation", "c"], ["current", "d"], ["temperature", "e"]];
+  PANELS.forEach(([c, L], i) => {
+    const col = i % 3, row = Math.floor(i / 3), px0 = IX[col], px1 = px0 + IW, py0 = IY0 + row * IRH, py1 = py0 + IPH;
+    F.out += `<g class="pair">${F.title(px0 - (col === 0 ? 12.0 : 6.0), py0 - 3.2, L, CASEN[c])}</g>`;
+    F.out += scatter(px0, px1, py0, py1, ALL.filter(r => r.case === c), dom, col === 0);
+  });
+}
+
+const NOLEG = QS.get("legend") === "0";
+if (PAGE !== "cand" && !NOLEG) {
+  const sw = 5.0, tg = 1.4;
+  const IT = {
+    B: { label: "BattPFN", draw: (x, y) => swatch("BattPFN", x, y, { len: sw }) },
+    G: { label: "General PFN", draw: (x, y) => swatch("General PFN", x, y, { len: sw }) },
+    F: { label: "Real-data foundation model (open: pretrained)", draw: (x, y) => polyline([[x, y], [x + sw, y]], FTC, { cls: "sw" }) + marker("square", x + sw / 2, y, FTC, true) },
+    FT: { label: "Fine-tuned foundation model", draw: (x, y) => marker("square", x + sw / 2, y, FTC, true) },
+    BM: { label: "BattPFN", draw: (x, y) => marker("circle", x + sw / 2, y, METHOD.BattPFN.col, true) },
+    GM: { label: "General PFN", draw: (x, y) => marker("circle", x + sw / 2, y, METHOD["General PFN"].col, false) },
+    SEED: { label: "Other fine-tuning seed (foundation model)", draw: (x, y) => marker("diamond", x + sw / 2, y, FTC, true, 1.2) },
+    R: { label: "Reference cells", draw: (x, y) => polyline([[x, y], [x + sw, y]], REFL, { w: 0.75 * PT, cls: "sw" }) },
+    M: { label: "Measured up to $h$", draw: (x, y) => polyline([[x, y], [x + sw, y]], "#000", { w: 1.5 * PT, cls: "sw" }) },
+    HF: { label: "Measured after $h$", draw: (x, y) => polyline([[x, y], [x + sw, y]], "#000", { w: 1.1 * PT, dash: DASH.fut, cls: "sw" }) },
+    MB: { label: "Median, 80% band", draw: (x, y) => `<rect x="${f(x)}" y="${f(y - 1.0)}" width="${f(sw)}" height="2.0" fill="#d9dde2"/>` + polyline([[x, y], [x + sw, y]], "#55595e", { cls: "sw" }) },
+    PE: { label: "Predicted EOL, 80% interval", draw: (x, y) => `<path class="sw" d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="#55595e" stroke-width="${f(1.3 * PT)}"/><path d="M${f(x + sw / 2)},${f(y - 0.9)}v1.8" stroke="#55595e" stroke-width="${f(1.0 * PT)}"/>` },
+    EL: { label: "End of life, SOH = 0.8", draw: (x, y) => `<path class="sw" d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="#000" stroke-width="${f(LW.thin)}" stroke-dasharray="${DASH.eol}"/>` },
+    CI: { label: "95% CI", draw: (x, y) => `<path class="sw" d="M${f(x + sw / 2)},${f(y - 1.2)}V${f(y + 1.2)}" stroke="#55595e" stroke-width="${f(LW.thin)}"/>` },
+    CH: { label: "Range expected by chance (95%)", draw: (x, y) => `<rect x="${f(x)}" y="${f(y - 1.1)}" width="${f(sw)}" height="2.2" fill="${CHANCE}"/>` },
+    SH: { label: "Shift larger than claimed half-width", draw: (x, y) => `<path d="M${f(x)},${f(y - 1.1)}H${f(x + sw)}L${f(x)},${f(y + 1.1)}Z" fill="${SHIFT}"/>` +
+      `<path d="M${f(x)},${f(y + 1.1)}L${f(x + sw)},${f(y - 1.1)}" stroke="#55595e" stroke-width="${f(LW.thin)}" stroke-dasharray="${DASH.ref}"/>` },
+  };
+  const L = PAGE === "main" ? { cols: [["B", "G", "F", "R"], ["M", "HF", "MB", "PE"], ["EL", "CI", "CH"]], y: LGY, x: ML + 3.0, gap: 0 }
+          : PAGE === "uc" ? { cols: [["B", "G", "F"], ["CI", "CH"]], y: XTL2 + 5.6, x: ML + 3.0, gap: 6.0 }
+          : { cols: [["BM", "GM", "FT"], META.seed_available ? ["SEED", "CI", "SH"] : ["CI", "SH"]], y: IY0 + IRH + 2.0, x: IX[2] - 6.0, gap: 0, rows1: true };
+  const cw = L.cols.map(c => sw + tg + Math.max(...c.map(k => textWidth(IT[k].label, 7))));
+  if (PAGE === "main") L.gap = (MR - 1.0 - L.x - cw.reduce((a, b) => a + b, 0)) / (cw.length - 1);
+  let x = L.x;
+  if (L.rows1) {
+    L.cols.flat().forEach((k, r) => { const y = L.y + r * LGD; F.out += `<g class="own">${IT[k].draw(x, y - 0.85)}${T(x + sw + tg, y, IT[k].label)}</g>`; });
+  } else cw.forEach((w, j) => { L.cols[j].forEach((k, r) => { const y = L.y + r * LGD;
+    F.out += `<g class="own">${IT[k].draw(x, y - 0.85)}${T(x + sw + tg, y, IT[k].label)}</g>`; }); x += w + L.gap; });
+  OWN.k.legend = { page: PAGE, gap: +L.gap.toFixed(2) };
+}
+
+const SAN = t => t.replace(/Foundation model, fine-tuned/g, "Fine-tuned foundation model");
+F.hits = SAN(F.hits);
+F.finish();
+if (PAGE === "uc") {
+  const sv = document.querySelector("#fig svg"), Y0 = TB - 5.0, Wc = 112, Hc = +((NOLEG ? XTL2 + 2.0 : XTL2 + 5.6 + 2 * LGD + 2.4) - Y0).toFixed(1);
+  sv.setAttribute("viewBox", `0 ${f(Y0)} ${Wc} ${Hc}`); sv.setAttribute("height", `${Hc}mm`); sv.setAttribute("width", `${Wc}mm`);
+}
+if (PAGE === "cand") {
+  const sv = document.querySelector("#fig svg"), Wc = +(CXA[1] + PWA + 4.0).toFixed(1), Hc = +(AXL + 2.0).toFixed(1);
+  sv.setAttribute("viewBox", `0 0 ${Wc} ${Hc}`); sv.setAttribute("height", `${Hc}mm`); sv.setAttribute("width", `${Wc}mm`);
+}
+document.getElementById("axes").textContent = JSON.stringify(OWN);
+ST.apply(document.querySelector("#fig svg")); ST.key(D, document.getElementById("wrap"));
+{ const k = document.getElementById("stkey"); if (k) k.textContent = SAN(k.textContent); }
+if (!/HeadlessChrome/.test(navigator.userAgent)) console.log(document.getElementById("check").textContent);
+</script>
+</body></html>

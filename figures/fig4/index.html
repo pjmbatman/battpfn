@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<!-- Fig. 4 Lifetime assessment within a cell design. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. 4 Lifetime assessment within a cell design.</title>
+<style>
+ body{margin:0;padding:16px;background:#fff;font-family:"Liberation Sans",Arial,sans-serif}
+ #wrap{position:relative;width:171mm}
+ #fig svg{width:171mm;height:auto;display:block}
+ #tip{position:absolute;pointer-events:none;background:#fff;border:0.5px solid #333;border-radius:4px;padding:3px 6px;font:11px/1.35 "Liberation Sans",Arial,sans-serif;color:#000;display:none;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.15);z-index:5}
+ .hit{cursor:crosshair}
+ #check{font:11px monospace;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="wrap"><div id="fig"></div><div id="tip"></div></div><pre id="check"></pre>
+<script type="module">
+import * as THREE from "../common/vendor/three.module.min.js";
+import { PT, LW, FONT, C, DASH, CHEM, f, T, esc, measure, lin, lg, P, line, marker, hit, axes, layoutCheck, tooltips } from "./figkit.js";
+import * as ST from "../common/status.js";
+const DOB = (x, y, s, { anchor = "start", rot = 0 } = {}) => T(x, y, `$${s}$`, { size: 6, anchor, rot, fill: "#6b737c", cls: "dob" });
+const QS = new URLSearchParams(location.search); const FIG_H = QS.get("h") === "100" ? 100 : 10;
+const DATA_URL = QS.get("data") || "data.json";
+await document.fonts.ready;
+const D = await fetch(DATA_URL).then(r => r.json());
+const CASES = D.cases, K = D.meta.k, EOL = D.meta.eol;
+const KC = c => c.k ?? K;
+const KGRP = [...new Set(CASES.map(KC))].sort((a, b) => a - b).map(k => [k, CASES.filter(c => KC(c) === k).map(c => c.letter)]);
+const KTXT = KGRP.map(([k, ls], j) => j ? `${ls.join(", ")}: $k$ = ${k}` : `$k$ = ${k}`).join("; ");
+const KTO = KGRP.map(([k]) => k).join(" or ");
+const KMAX = Math.max(...CASES.map(KC));
+const CMP = new URLSearchParams(location.search).has("cmp");
+const AX = CMP ? (D.meta.cmp_axes || null) : null;
+const PEND = "#8a8f96", PENDBG = "#e9ebee";
+const LM = D.meta.model_label_all || "BattPFN";
+const MS = D.meta.metric_short || "CRPS";
+
+const SYM = { phi: "$φ$", eps: "$ε$", u: "$u$" };
+const REFC = "#9aa3ad";
+const f4 = v => v.toFixed(4), f3 = v => v.toFixed(3);
+const ord = n => { const r = Math.round(n), s = ["th", "st", "nd", "rd"], v = r % 100; return r + (s[(v - 20) % 10] || s[v] || s[0]); };
+const nice = v => { const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e; };
+const niceFloor = v => { const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return [1, 2, 2.5, 5].filter(x => x <= m).pop() * e; };
+const fmtT = v => (Math.round(v * 10) / 10).toString();
+const famOf = fam => CHEM[fam] ? CHEM[fam].fam : [fam];
+
+const W = 171, ML = 1.2, PX0 = 13.2, PXE = W - 2.0, GAPC = 9.8, NC = CASES.length;
+const PW = (PXE - PX0 - (NC - 1) * GAPC) / NC;
+const px0 = i => PX0 + i * (PW + GAPC), px1 = i => px0(i) + PW;
+const TY = 4.3;
+const SUBH = 0, SUBY = TY + SUBH;
+const STR = { ly: SUBY + 4.3, tw: 5.0, th: 1.0, td: 2.3 };
+STR.yb = STR.ly + 1.25 + STR.td * Math.sin(40 * Math.PI / 180) + STR.th * Math.cos(40 * Math.PI / 180);
+const GS = 0.85;
+const RB = 1.6 * GS, DQ = 8.0 * GS, EO = 5.4 * GS, EDY = 3.4 * GS, LOOP = 2.0 * GS;
+const G = { y0: 7.5 + SUBH };
+G.phi = G.y0 + RB; G.z = G.phi + 6.0 * GS; G.r = G.z + 6.0 * GS; G.x = G.r + 5.0 * GS;
+const PLX = { out: EO + RB + 0.8, inn: RB + LOOP + 0.7 };
+const plateBot = G.x + RB + 0.8;
+const LABY = plateBot + 3.1;
+const TEMPY = LABY + 3.6;
+const GW = 2 * (DQ + PLX.out);
+const PR = { dx: 8.6 }; PR.y0 = TEMPY + 3.0; PR.y1 = PR.y0 + 8.4;
+const lineH = 3.6;
+function wrap(s, maxW) { const words = s.split(" "), out = []; let cur = "";
+  words.forEach(w => { const t = cur ? cur + " " + w : w; if (measure(t) > maxW && cur) { out.push(cur); cur = w; } else cur = t; }); if (cur) out.push(cur); return out; }
+
+const factorText = c => {
+  const e = c.example, fs = e.factors_display;
+  if (e.factors_text) return e.factors_text;
+  return fs.length ? "Protocol differs: " + fs.join(", ") : "Identical protocol (all recorded factors)";
+};
+const refsText = c => "References: " + c.example.refs.map(r => r.label.startsWith(c.example.dataset + " · ") ? r.label.slice(c.example.dataset.length + 3) : r.label).join(", ");
+const DIFF_LINES = CASES.map(c => wrap(factorText(c), PW));
+const REF_LINES = CASES.map(c => []);
+const ICW = 2 * 0.62 + 1.0;
+const DS_SHOW = { MICH_EXP: "UMich", MICH: "UMich", MATR: "Stanford" };
+const idText = c => `*${(CHEM[c.example.family] || { name: c.example.family }).name}* · ${DS_SHOW[c.example.dataset] || c.example.dataset}`;
+const ID_LINES = CASES.map(c => wrap(idText(c), PW - ICW));
+const NB = s => s.replace(/ /g, "\u00a0");
+const groupNoun = c => c.id === "formation" ? "pairs" : "designs";
+const HONLY = D.meta.h_only ? `, ${NB(`h = ${D.meta.h_only} EFC`)}` : "";
+const sumHead = c => `*${NB(`All ${c.overall.n_groups} ${groupNoun(c)}`)}* (${NB(`${c.overall.n_cells} query cells`)})`;
+const sg = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(4);
+const GAIN_TPL = `Mean gain +0.0000 ${NB("[+0.0000, +0.0000]")}`;
+const footText = c => [c.overall.gain ? `Mean gain ${sg(c.overall.gain.est)} ${NB(`[${sg(c.overall.gain.lo)}, ${sg(c.overall.gain.hi)}]`)}` : `Mean gain ${NB("[pending]")}`, `Example's gain: ${ord(c.example.gain_pct)} percentile`];
+const HEAD_ONE = CASES.map(c => wrap(sumHead(c), PW));
+const HEAD_LINES = HEAD_ONE.some(l => l.length > 1) ? CASES.map(c => [`*${NB(`All ${c.overall.n_groups} ${groupNoun(c)}`)}*`, `(${NB(`${c.overall.n_cells} query cells`)})`]) : HEAD_ONE;
+const FOOT_LINES = CASES.map(c => footText(c).map(t => wrap(t, PW)));
+const nDiff = Math.max(...DIFF_LINES.map(l => l.length)), nRef = Math.max(...REF_LINES.map(l => l.length)), nId = Math.max(...ID_LINES.map(l => l.length));
+const nHead = Math.max(...HEAD_LINES.map(l => l.length)), nFoot = Math.max(...FOOT_LINES.map(l => l.flat().length));
+const DIFFY = PR.y1 + 3.3 + 4.4;
+const EXH = PR.y1 + 3.3 + 4.4;
+const nIR = Math.max(...CASES.map((c, i) => ID_LINES[i].length + REF_LINES[i].length));
+const MAEY = EXH + nIR * lineH;
+const EX = { y0: MAEY - lineH + 2.2 }; EX.y1 = EX.y0 + 20.5;
+const SUMH = EX.y1 + 10.8;
+const SM = { y0: SUMH + (nHead - 1) * lineH + 2.4 }; SM.y1 = SM.y0 + 19.5;
+const LEG = { y: SM.y1 + 3.3 + lineH + 1.6, dy: 3.5 };
+
+let out = "", hits = "", defs = "", under = "";
+const OBST = [];
+const ICONS = [];
+const TILES = [];
+const CTX = "#7a828a";
+function tile(cx, yb, open, { w = STR.tw, th = STR.th, td = STR.td, id = "tile" } = {}) {
+  const sE = Math.sin(40 * Math.PI / 180), cE = Math.cos(40 * Math.PI / 180), rim = open ? 0.45 : 0;
+  TILES.push({ cx, yb, w, th, td, open });
+  OBST.push({ id, x0: cx - w / 2 - rim, y0: yb - td * sE - th * cE - rim * sE, x1: cx + w / 2 + rim, y1: yb + rim * sE });
+}
+function cyl(cx, yb, fam, { r = 0.62, h = 1.6, id = "cyl" } = {}) {
+  const EL_ = 40 * Math.PI / 180, top = yb - h * Math.cos(EL_) - 2 * r * Math.sin(EL_);
+  ICONS.push({ cx, yb, fams: famOf(fam), r, h }); OBST.push({ id, x0: cx - r, y0: top, x1: cx + r, y1: yb });
+  return { top, w: 2 * r };
+}
+
+const allSoh = CASES.flatMap(c => [c.example.truth.soh, ...c.example.refs.map(r => r.traj.soh)].flat());
+const YS = AX ? AX.YS : [EOL - 0.03, Math.max(1.0, Math.ceil(Math.max(...allSoh) * 100) / 100) + 0.005];
+const sumVals = CASES.flatMap(c => (c.cells || c.designs).flatMap(d => [d.crps_k0, d.crps_k]));
+const YR = AX ? AX.YR : [Math.min(...sumVals) / 1.25, Math.max(...sumVals) * 1.2];
+function logTicksSpaced(lo, hi, Y, minGap = 3.3) {
+  const outT = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const m of [1, 2, 5]) {
+    const v = +(m * 10 ** e).toPrecision(3); if (v >= lo && v <= hi && (!outT.length || Math.abs(Y(v) - Y(outT[outT.length - 1][0])) >= minGap)) outT.push([v, String(v)]); }
+  return outT;
+}
+const protoMax = c => Math.max(...c.example.protocols.flatMap(p => p.profile ? [...p.profile.charge, ...p.profile.discharge].map(q => Math.abs(q[1])) : [0]));
+
+const SC = (() => {
+  const DPI = 600, EL = 40 * Math.PI / 180, sE = Math.sin(EL), cE = Math.cos(EL);
+  const S = new THREE.Scene();
+  const MAT = (hex, o = {}) => new THREE.MeshPhysicalMaterial(Object.assign({ color: new THREE.Color(hex), roughness: 0.52, metalness: 0, clearcoat: 0.12, clearcoatRoughness: 0.45 }, o));
+  const M = { white: MAT("#f3f4f6"), zt: MAT("#d6b89c"), xt: MAT("#a9b8cb"), rt: MAT("#c9d3e0", { roughness: 0.5, clearcoat: 0.15 }),
+    diff: MAT("#9fd3bc", { roughness: 0.5, clearcoat: 0.15 }) };
+  const SPH = new THREE.SphereGeometry(1, 64, 40);
+  const balls = [];
+  return { EL, sE, cE, S, MAT, M, SPH, balls, DPI };
+})();
+function ball(cx, cy, r, mat, id = "ball") {
+  SC.balls.push({ cx, cy, r, mat });
+  OBST.push({ id, x0: cx - r * 0.9, y0: cy - r * 0.9, x1: cx + r * 0.9, y1: cy + r * 0.9 }); return [cx, cy];
+}
+function render3(H) {
+  const { DPI, sE, cE, S, MAT, SPH } = SC, zFor = (yS, Yw) => (yS + Yw * cE) / sE;
+  const PXW = Math.round(W / 25.4 * DPI), PXH = Math.round(H / 25.4 * DPI);
+  const canvas = document.createElement("canvas"); canvas.width = PXW; canvas.height = PXH;
+  const rnd = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  rnd.setPixelRatio(1); rnd.setSize(PXW, PXH, false);
+  rnd.outputColorSpace = THREE.SRGBColorSpace; rnd.toneMapping = THREE.NeutralToneMapping; rnd.toneMappingExposure = 1.0;
+  rnd.shadowMap.enabled = true; rnd.shadowMap.type = THREE.PCFSoftShadowMap; rnd.setClearColor(0xffffff, 0);
+  {
+    const es = new THREE.Scene();
+    es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide,
+      vertexShader: "varying vec3 p; void main(){p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader: "varying vec3 p; void main(){float t=clamp(p.y*0.5+0.5,0.,1.); vec3 c=mix(vec3(0.66,0.68,0.72),vec3(1.0),smoothstep(0.25,0.95,t)); gl_FragColor=vec4(c,1.);}" })));
+    const box = (w, h, pos, I) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(I, I, I), side: THREE.DoubleSide })); m.position.copy(pos); m.lookAt(0, 0, 0); es.add(m); };
+    box(30, 18, new THREE.Vector3(-20, 30, 20), 2.4); box(20, 30, new THREE.Vector3(30, 10, -10), 1.2);
+    S.environment = new THREE.PMREMGenerator(rnd).fromScene(es, 0.04).texture; S.environmentIntensity = 0.55;
+  }
+  const Zc = (H / 2) / sE, TGT = new THREE.Vector3(W / 2, 0, Zc);
+  const cam = new THREE.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, 1, 2000);
+  cam.position.set(W / 2, 600 * sE, Zc + 600 * cE); cam.lookAt(TGT); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  {
+    const key = new THREE.DirectionalLight(0xffffff, 1.55);
+    key.position.set(TGT.x - 60, 260, TGT.z + 170); key.target.position.copy(TGT);
+    key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 14; key.shadow.blurSamples = 32; key.shadow.bias = -0.0003;
+    const s = key.shadow.camera; s.left = -140; s.right = 140; s.top = 140; s.bottom = -140; s.near = 10; s.far = 500;
+    S.add(key, key.target);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(TGT.x + 120, 60, TGT.z + 60); fill.target.position.copy(TGT); S.add(fill, fill.target);
+    S.add(new THREE.HemisphereLight(0xffffff, 0xb9c1cc, 0.55));
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.ShadowMaterial({ opacity: 0.12 }));
+    g.rotation.x = -Math.PI / 2; g.position.set(W / 2, 0, Zc); g.receiveShadow = true; S.add(g);
+  }
+  for (const { cx, cy, r, mat } of SC.balls) {
+    const yb = cy + r * cE, m = new THREE.Mesh(SPH, mat); m.position.set(cx, r, zFor(yb, 0)); m.scale.setScalar(r); m.castShadow = true; m.receiveShadow = true; S.add(m);
+  }
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; S.add(m); return m; };
+  for (const { cx, yb, fams, r, h } of ICONS) {
+    const fl = r * 0.14, prof = [new THREE.Vector2(0.0001, 0)];
+    for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + i / 8 * Math.PI / 2; prof.push(new THREE.Vector2(r - fl + fl * Math.cos(a), fl + fl * Math.sin(a))); }
+    for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI / 2; prof.push(new THREE.Vector2(r - fl + fl * Math.cos(a), h - fl + fl * Math.sin(a))); }
+    prof.push(new THREE.Vector2(0.0001, h));
+    const z = zFor(yb, 0) - r;
+    add(new THREE.LatheGeometry(prof, 96), MAT(C.fam[fams[0]], { roughness: 0.45, clearcoat: 0.25 }), cx, 0, z);
+    if (fams[1]) add(new THREE.CylinderGeometry(r * 1.004, r * 1.004, h * 0.5 - fl, 96, 1, true), MAT(C.fam[fams[1]], { roughness: 0.45, clearcoat: 0.25 }), cx, h * 0.75 - fl / 2, z);
+    const cap = add(new THREE.CylinderGeometry(r * 0.36, r * 0.4, h * 0.05, 48), MAT("#d6dadf", { roughness: 0.35 }), cx, h + h * 0.022, z); cap.receiveShadow = false;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.8, r * 0.035, 12, 96), MAT("#c3c8cf", { roughness: 0.4 }));
+    ring.rotation.x = Math.PI / 2; ring.position.set(cx, h - 0.02, z); S.add(ring);
+  }
+  const rbox = (w, h, d, r) => { r = Math.min(r, w / 2 - 1e-3, d / 2 - 1e-3);
+    const s = new THREE.Shape(), x = -w / 2 + r, y = -d / 2 + r, Wd = w - 2 * r, Dd = d - 2 * r;
+    s.moveTo(x, y - r); s.lineTo(x + Wd, y - r); s.quadraticCurveTo(x + Wd + r, y - r, x + Wd + r, y); s.lineTo(x + Wd + r, y + Dd);
+    s.quadraticCurveTo(x + Wd + r, y + Dd + r, x + Wd, y + Dd + r); s.lineTo(x, y + Dd + r); s.quadraticCurveTo(x - r, y + Dd + r, x - r, y + Dd); s.lineTo(x - r, y);
+    s.quadraticCurveTo(x - r, y - r, x, y - r);
+    const bev = Math.min(r * 0.7, h * 0.42);
+    const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(1e-3, h - 2 * bev), bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.85, bevelSegments: 5, curveSegments: 10 });
+    g.rotateX(-Math.PI / 2); g.translate(0, -(h - 2 * bev) / 2, 0); g.computeVertexNormals(); return g; };
+  const frameGeo = (w, h, d, r, t) => { const sh = (W_, D_, R_) => { const s = new THREE.Shape(), x = -W_ / 2 + R_, y = -D_ / 2 + R_, w2 = W_ - 2 * R_, d2 = D_ - 2 * R_;
+      s.moveTo(x, y - R_); s.lineTo(x + w2, y - R_); s.quadraticCurveTo(x + w2 + R_, y - R_, x + w2 + R_, y); s.lineTo(x + w2 + R_, y + d2);
+      s.quadraticCurveTo(x + w2 + R_, y + d2 + R_, x + w2, y + d2 + R_); s.lineTo(x, y + d2 + R_); s.quadraticCurveTo(x - R_, y + d2 + R_, x - R_, y + d2); s.lineTo(x - R_, y);
+      s.quadraticCurveTo(x - R_, y - R_, x, y - R_); return s; };
+    const o = sh(w, d, r), hole = sh(w - 2 * t, d - 2 * t, Math.max(0.01, r - t)); o.holes.push(new THREE.Path(hole.getPoints(24)));
+    const g = new THREE.ExtrudeGeometry(o, { depth: h, bevelEnabled: false, curveSegments: 10 }); g.rotateX(-Math.PI / 2); g.translate(0, -h / 2, 0); g.computeVertexNormals(); return g; };
+  const mFix = MAT(CTX, { roughness: 0.5 }), mOpen = MAT("#ffffff", { roughness: 0.6 }), mRim = MAT(C.pfn, { roughness: 0.42, clearcoat: 0.2 });
+  for (const { cx, yb, w, th, td, open } of TILES) {
+    const z = zFor(yb, 0) - td / 2;
+    add(rbox(w, th, td, 0.55), open ? mOpen : mFix, cx, th / 2, z);
+    if (open) add(frameGeo(w + 0.9, th * 0.6, td + 0.9, 0.8, 0.42), mRim, cx, th * 0.3, z);
+  }
+  rnd.render(S, cam);
+  const url = canvas.toDataURL("image/png"); rnd.dispose(); return url;
+}
+const M = SC.M;
+
+const head = c => `<path d="M0,0 L7,3 L0,6 L1.6,3 Z" fill="${c}"/>`;
+const mk = {}; function mkId(col, s = 1) { const k = col + s; if (!mk[k]) { mk[k] = "am" + Object.keys(mk).length; defs += `<marker id="${mk[k]}" viewBox="0 0 7 6" refX="6" refY="3" markerWidth="${f(2.1 * s)}" markerHeight="${f(1.8 * s)}" orient="auto" markerUnits="userSpaceOnUse">${head(col)}</marker>`; } return mk[k]; }
+function arrow(d, { col = "#555d66", w = 0.26, s = 0.62, cls = "dag" } = {}) {
+  return `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#${mkId(col, s)})"/>`;
+}
+function edge(a, b, ra, rb, bend = 0) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+  if (!bend) return arrow(`M${f(a[0] + dx / L * (ra + 0.3))},${f(a[1] + dy / L * (ra + 0.3))} L${f(b[0] - dx / L * (rb + 0.35))},${f(b[1] - dy / L * (rb + 0.35))}`);
+  const mx = (a[0] + b[0]) / 2 - dy / L * bend, my = (a[1] + b[1]) / 2 + dx / L * bend;
+  const ua = [mx - a[0], my - a[1]], la = Math.hypot(...ua), ub = [mx - b[0], my - b[1]], lb = Math.hypot(...ub);
+  return arrow(`M${f(a[0] + ua[0] / la * (ra + 0.3))},${f(a[1] + ua[1] / la * (ra + 0.3))} Q${f(mx)},${f(my)} ${f(b[0] + ub[0] / lb * (rb + 0.35))},${f(b[1] + ub[1] / lb * (rb + 0.35))}`);
+}
+function selfLoop(c, r, angDeg, L) {
+  const a = angDeg * Math.PI / 180, R = r + 0.3, sp = 0.55;
+  const p0 = [c[0] + R * Math.cos(a - sp), c[1] + R * Math.sin(a - sp)], p1 = [c[0] + (R + 0.35) * Math.cos(a + sp), c[1] + (R + 0.35) * Math.sin(a + sp)];
+  const c0 = [p0[0] + L * Math.cos(a - 0.45), p0[1] + L * Math.sin(a - 0.45)], c1 = [p1[0] + L * Math.cos(a + 0.45), p1[1] + L * Math.sin(a + 0.45)];
+  return arrow(`M${f(p0[0])},${f(p0[1])} C${f(c0[0])},${f(c0[1])} ${f(c1[0])},${f(c1[1])} ${f(p1[0])},${f(p1[1])}`);
+}
+const onBall = (c, s, dy = 0.8, size = 7) => T(c[0] - 0.05, c[1] + dy, s, { anchor: "middle", size, cls: "on" });
+const LATENT = (c, r) => `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="${f(r + 0.32)}" fill="none" stroke="#5b6f8a" stroke-width="0.18" stroke-dasharray="0.5 0.32"/>`;
+const PANEL = (x, y, L, t, sub) => `<text x="${f(x)}" y="${f(y)}" font-size="${f(9 * PT)}" fill="#000"><tspan font-weight="bold">${L}</tspan><tspan dx="${f(1.6)}" font-size="${f(8 * PT)}" font-weight="bold">${t}</tspan>${sub ? `<tspan dx="${f(1.6)}" font-size="${f(7 * PT)}">${sub}</tspan>` : ""}</text>`;
+
+function layerStrip(c, i) {
+  const ws = c.layers.map(L => Math.max(measure(L.name), STR.tw + 0.9)), gap = (PW - ws.reduce((a, b) => a + b, 0)) / (ws.length - 1);
+  let x = px0(i), s = "";
+  c.layers.forEach((L, j) => {
+    const cx = x + ws[j] / 2;
+    s += T(cx, STR.ly, L.name, { anchor: "middle" });
+    tile(cx, STR.yb, !L.fixed, { id: `tile${i}${j}` });
+    hits += `<rect class="hit" x="${f(cx - STR.tw / 2)}" y="${f(STR.ly - 2.6)}" width="${f(STR.tw)}" height="${f(STR.yb - STR.ly + 2.6)}" fill="transparent" data-t="${esc(`${L.name}: ${L.fixed ? "shared with the reference cells (fixed by them)" : "not shared: left open, remains as the width of the prediction"}`)}"/>`;
+    x += ws[j] + gap;
+  });
+  return s;
+}
+
+function scenarioGraph(c, i) {
+  const sh = new Set(c.nodes.shared), df = new Set(c.nodes.differs);
+  const mcx = px0(i) + PW / 2;
+  const cells = [{ side: -1, x: mcx - DQ, lab: "query" }, { side: 1, x: mcx + DQ, lab: "reference" }];
+  const plateLab = l => l === "reference" && KC(c) > 1 ? "references" : l;
+  const top = df.has("phi") ? G.phi - RB - 0.9 : G.z - EDY - RB - 0.9;
+  const e = c.example, temps = { query: [e.protocols[0].T], reference: [...new Set(e.protocols.slice(1).map(p => p.T))] };
+  cells.forEach(cl => {
+    const x0 = cl.side < 0 ? cl.x - PLX.out : cl.x - PLX.inn, x1 = cl.side < 0 ? cl.x + PLX.inn : cl.x + PLX.out;
+    out += `<rect class="plate" x="${f(x0)}" y="${f(top)}" width="${f(x1 - x0)}" height="${f(plateBot - top)}" rx="1.4" fill="none" stroke="#b9bfc6" stroke-width="0.24"/>`;
+    out += T((x0 + x1) / 2, LABY, plateLab(cl.lab), { anchor: "middle" });
+    out += T((x0 + x1) / 2, TEMPY, temps[cl.lab].map(fmtT).join(", ") + " °C", { anchor: "middle" });
+    const z = ball(cl.x, G.z, RB, M.zt, `z${i}${cl.side}`), r = ball(cl.x, G.r, RB, M.rt, `r${i}${cl.side}`), x = ball(cl.x, G.x, RB, M.xt, `x${i}${cl.side}`);
+    out += LATENT(r, RB);
+    out += onBall(z, "$z$", 0.62) + onBall(r, "$r$", 0.5) + onBall(x, "$x$", 0.5);
+    out += edge(z, r, RB, RB) + edge(r, x, RB, RB);
+    out += selfLoop(z, RB, cl.side < 0 ? 25 : 155, LOOP) + edge(r, z, RB, RB, cl.side * 2.5);
+    const nodes = { phi: [cl.x, G.phi], eps: [cl.x + cl.side * EO, G.z - EDY], u: [cl.x + cl.side * EO, G.r] };
+    const child = { phi: z, eps: z, u: r };
+    ["phi", "eps", "u"].forEach(k => {
+      if (!df.has(k)) return;
+      const p = ball(...nodes[k], RB, M.diff, `${k}${i}${cl.side}`);
+      out += onBall(p, SYM[k], k === "phi" ? 0.85 : 0.62, k === "phi" ? 7.6 : 7) + edge(p, child[k], RB, RB);
+    });
+    cl.z = z; cl.r = r;
+  });
+  const shared = { phi: [mcx, G.phi], eps: [mcx, G.z - EDY], u: [mcx, G.r] };
+  ["phi", "eps", "u"].forEach(k => {
+    if (!sh.has(k)) return;
+    const p = ball(...shared[k], RB, M.white, `${k}${i}s`);
+    out += onBall(p, SYM[k], k === "phi" ? 0.85 : 0.62, k === "phi" ? 7.6 : 7);
+    cells.forEach(cl => out += edge(p, k === "u" ? cl.r : cl.z, RB, RB));
+  });
+}
+
+function protocolPlot(c, i) {
+  const e = c.example, x0 = px0(i) + PR.dx, x1 = px1(i), y0 = PR.y0, y1 = PR.y1;
+  const mx = protoMax(c), A = mx * 1.12;
+  const X = lin(0, 1, x0 + 0.4, x1 - 0.4), Y = lin(-A, A, y1, y0);
+  const tk = niceFloor(mx * 1.02);
+  const crowd = Y(0) - Y(tk) < 3.2;
+  let s = `<path d="M${f(x0)},${f(Y(0))}H${f(x1)}" stroke="#c8ced5" stroke-width="${f(LW.grid)}"/>`;
+  const segs = p => [p.profile.charge, p.profile.discharge].map(seg => seg.map(([q, I]) => [X(q), Y(I)]));
+  const pts = p => segs(p).flat();
+  const desc = p => `${p.role === "query" ? "Query" : "Reference"} ${p.dataset} · ${p.cell}${p.role === "query" ? "" : ` (${p.lab}, ${p.design})`}\n` +
+    `charge: ${p.c_ch.join(" / ")} C, switch at ${p.e_ch.filter(v => v !== 9).join(", ") || "–"} Q/Q_nom, CV cut-off ${p.c_cut < 50 ? p.c_cut + " C" : "none"}\n` +
+    `discharge: ${p.c_dis_st.join(" / ")} C, switch at ${p.e_dis.filter(v => v !== 9).join(", ") || "–"}\n` +
+    `T ${fmtT(p.T)} °C · V ${p.V_min.toFixed(2)}–${p.V_max.toFixed(2)} V · rests ${(60 * p.t_rest1).toFixed(0)} / ${(60 * p.t_rest2).toFixed(0)} min` +
+    (p.factors ? `\ndiffers from the query: ${p.factors.length ? p.factors.join(", ") : "nothing (identical protocol)"}` : "") +
+    `\nCV taper drawn schematically` + ST.tip(p);
+  e.protocols.filter(p => p.role !== "query" && p.profile).forEach(p => {
+    s += ST.mark(p, segs(p).map(sg => line(sg, REFC, LW.data * 2.6, { cls: "crv", cap: "butt" })).join(""));
+    pts(p).forEach(([x, y], j) => { if (j % 3 === 1) hits += hit(x, y, 0.55, desc(p)); });
+  });
+  const q = e.protocols[0];
+  if (q.profile) { s += ST.mark(q, segs(q).map(sg => line(sg, "#000", LW.data, { cls: "crv" })).join("")); pts(q).forEach(([x, y], j) => { if (j % 3 === 0) hits += hit(x, y, 0.45, desc(q)); }); }
+  const yt = crowd ? [[tk, String(tk)], [-tk, "−" + tk]] : [[tk, String(tk)], [0, "0"], [-tk, "−" + tk]];
+  s += axes(X, Y, x0, x1, y0, y1, { xt: [[0, "0"], [1, "1"]], yt, ylab: true });
+  s += T((X(0) + X(1)) / 2, y1 + 3.3, "SOC", { anchor: "middle" });
+  const tlw = Math.max(...yt.map(t => measure(t[1]))), tlGap = 6.6 - 1.3 - measure("−5");
+  s += T(x0 - Math.max(6.6, 1.3 + tlw + tlGap), (y0 + y1) / 2, "C-rate", { anchor: "middle", rot: -90 });
+  return s;
+}
+
+const crossX = (xs, ys, thr) => { for (let j = 1; j < xs.length; j++) { const a = ys[j - 1], b = ys[j]; if (a >= thr && b < thr) return xs[j - 1] + (a - thr) / (a - b) * (xs[j] - xs[j - 1]); } return null; };
+const interp = (xs, ys, x) => { for (let j = 1; j < xs.length; j++) if (xs[j] >= x) { const u = (x - xs[j - 1]) / (xs[j] - xs[j - 1] || 1); return ys[j - 1] + u * (ys[j] - ys[j - 1]); } return ys[ys.length - 1]; };
+function examplePlot(c, i) {
+  const e = c.example, x0 = px0(i), x1 = px1(i), y0 = EX.y0, y1 = EX.y1;
+  let s = "";
+  const ic = cyl(x0 + 0.7, EXH + 0.45, e.family, { id: `cyl-ex${i}` });
+  ID_LINES[i].forEach((l, j) => s += T(x0 + ICW, EXH + j * lineH, l));
+  REF_LINES[i].forEach((l, j) => s += T(x0, EXH + (ID_LINES[i].length + j) * lineH, l));
+  const tE = e.truth.eol, c0 = crossX(e.pred_k0.t, e.pred_k0.q50, EOL), cK = crossX(e.pred_k.t, e.pred_k.q50, EOL);
+  const xmax = AX ? AX.xmax[c.id] : tE == null ? 1.2 * Math.max(...e.truth.efc)
+    : Math.min(2 * tE, 1.12 * Math.max(tE, c0 || 0, cK || 0));
+  const ES = e.truth.soh[e.truth.soh.length - 1], EE = e.truth.efc[e.truth.efc.length - 1];
+  const eolTxt = tE == null ? `no measured EOL (record ends at SOH ${f3(ES)}, ${EE.toFixed(0)} EFC)` : null;
+  const step = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].find(s => xmax / s <= 4.2);
+  const X = lin(0, xmax, x0, x1), Y = lin(YS[0], YS[1], y1, y0);
+  const cid = `ce${i}`, pid = `pe${i}`;
+  defs += `<clipPath id="${cid}"><rect x="${f(x0)}" y="${f(y0 - 0.6)}" width="${f(x1 - x0)}" height="${f(y1 - y0 + 0.6)}"/></clipPath>`;
+  defs += `<clipPath id="${pid}"><rect x="${f(x0)}" y="${f(y0 - 0.6)}" width="${f(x1 - x0)}" height="${f(Y(EOL) - y0 + 0.6)}"/></clipPath>`;
+  s += `<path class="ref" d="M${f(x0)},${f(Y(EOL))}H${f(x1)}" stroke="#000" stroke-width="${f(LW.axis)}" stroke-dasharray="${DASH.eol}"/>`;
+  const band = (q, fill) => { const n = q.t.length, ok = q.t.map(v => v <= xmax * 1.05);
+    const tt = q.t.filter((_, j) => ok[j]), hi = q.q90.filter((_, j) => ok[j]), lo = q.q10.filter((_, j) => ok[j]);
+    return `<path d="${P([[X(e.h), Y(hi[0])]].concat(tt.map((v, j) => [X(v), Y(Math.min(YS[1], hi[j]))])))}${tt.slice().reverse().map((v, j) => `L${f(X(v))},${f(Y(lo[tt.length - 1 - j]))}`).join("")}L${f(X(e.h))},${f(Y(lo[0]))}Z" fill="${fill}" clip-path="url(#${pid})"/>`; };
+  const med = q => [[X(e.h), Y(q.anchor)]].concat(q.t.filter(v => v <= xmax * 1.05).map((v, j) => [X(v), Y(q.q50[j])]));
+  s += ST.mark(e, band(e.pred_k0, C.band0) + band(e.pred_k, C.band));
+  e.refs.forEach(r => {
+    const pts = r.traj.efc.map((v, j) => v <= xmax * 1.02 && r.traj.soh[j] >= YS[0] - 0.01 ? [X(v), Y(r.traj.soh[j])] : null).filter(Boolean);
+    s += ST.mark(e, line(pts, REFC, LW.data, { clip: cid }));
+    r.traj.efc.forEach((v, j) => { if (v <= xmax && r.traj.soh[j] >= YS[0] && j % 6 === 0) hits += hit(X(v), Y(r.traj.soh[j]), 0.4, `Reference ${r.label} (${r.lab}, ${r.design}, ${r.family})\nEFC ${v.toFixed(0)}: SOH ${f3(r.traj.soh[j])}${r.traj.eol ? `\nmeasured EOL ${r.traj.eol.toFixed(0)} EFC` : "\nSOH 0.8 not reached in the record"}` + ST.tip(e)); });
+  });
+  s += ST.mark(e, line(med(e.pred_k0), C.pfn, LW.data, { dash: DASH.k0, clip: pid }));
+  const ef = e.truth.efc, es = e.truth.soh, sH = interp(ef, es, e.h);
+  const past = ef.map((v, j) => v <= e.h ? [X(v), Y(es[j])] : null).filter(Boolean).concat([[X(e.h), Y(sH)]]);
+  const fut = [[X(e.h), Y(sH)]].concat(ef.map((v, j) => v > e.h && v <= xmax * 1.01 && es[j] >= YS[0] - 0.01 ? [X(v), Y(es[j])] : null).filter(Boolean));
+  s += line(fut, "#000", LW.data, { dash: DASH.truth, clip: cid });
+  s += ST.mark(e, line(med(e.pred_k), C.pfn, LW.data * 1.15, { clip: pid }));
+  s += line(past, "#000", LW.thick, { clip: cid });
+  s += `<path class="ref" d="M${f(X(e.h))},${f(y0)}V${f(y1)}" stroke="#000" stroke-width="${f(LW.axis)}" stroke-dasharray="${DASH.h}"/>`;
+  const xt = []; for (let v = 0; v <= xmax + 1e-6; v += step) if (v === 0 || (v <= 0.985 * xmax && X(v) + 0.8 * String(v).length <= W - 1.0)) xt.push([v, String(v)]);
+  s += axes(X, Y, x0, x1, y0, y1, { xt, yt: [[0.8, "0.8"], [0.9, "0.9"], [1.0, "1.0"]], ylab: true, yl: i === 0 ? "SOH" : "", ylx: 6.4, xl: "Cycles (EFC)" });
+  const tx = x0;
+  hits += `<rect class="hit" x="${f(tx)}" y="${f(MAEY - lineH - 2.8)}" width="${f(PW)}" height="3.4" fill="transparent" data-t="${esc(`Example episode (pre-registered rule, see NOTES.md)\n${e.group}: ${e.design_cells} cells; query ${e.q}, h = ${e.h.toFixed(1)} EFC (${tE == null ? eolTxt : `${(100 * e.h_frac_eol).toFixed(0)} % of its measured EOL ${tE.toFixed(0)} EFC`})\nreferences (evaluation repetition ${e.rep}, k = ${KC(c)}${e.ref_rule ? "; " + e.ref_rule : ""}): ${e.ctx.join(", ")}\n${MS} k = 0 ${f4(e.crps_k0)} → k = ${KC(c)} ${f4(e.crps_k)} (gain ${(e.gain >= 0 ? "+" : "") + f4(e.gain)})\ngain percentile ${e.gain_pct.toFixed(0)}, ${MS} percentile ${e.crps_pct.toFixed(0)} among ${e.n_episodes} scored k = ${KC(c)} episodes of this case (${e.pct_pool || "all horizons"})\n80 % coverage ${e.cov80_k0.toFixed(2)} → ${e.cov80_k.toFixed(2)}, width ${f3(e.width80_k0)} → ${f3(e.width80_k)}\nre-run check: |Δ| = ${e.check.abs_diff_max.toExponential(1)} (${e.check.device})` + ST.tip(e))}"/>`;
+  const lab = `query ${e.label}`;
+  e.pred_k.t.forEach((v, j) => { if (v > xmax || j % 4) return;
+    [["pred_k0", 0], ["pred_k", KC(c)]].forEach(([key, k]) => { const q = e[key]; if (q.q50[j] >= YS[0]) hits += hit(X(v), Y(q.q50[j]), 0.45, `${lab}\nBattPFN k = ${k}, EFC ${v.toFixed(0)}: median ${f3(q.q50[j])}, 80 % interval ${f3(q.q10[j])}–${f3(q.q90[j])}\npredicted EOL (T80 median) ${q.T80[1].toFixed(0)} EFC [${q.T80[0].toFixed(0)}, ${q.T80[2].toFixed(0)}]` + ST.tip(e)); }); });
+  ef.forEach((v, j) => { if (v <= xmax && es[j] >= YS[0] && j % 3 === 0) hits += hit(X(v), Y(es[j]), 0.4, `${lab}\nmeasured, EFC ${v.toFixed(0)}: SOH ${f3(es[j])}${v <= e.h ? " (record, ≤ h)" : " (measured after h)"}\nh = ${e.h.toFixed(1)} EFC; ${tE == null ? eolTxt : `measured EOL ${tE.toFixed(0)} EFC`}`); });
+  return s;
+}
+
+const YM = lg(YR[0], YR[1], SM.y1, SM.y0), YMT = logTicksSpaced(YR[0], YR[1], YM);
+function summaryPlot(c, i) {
+  const x0 = px0(i), x1 = px1(i), y0 = SM.y0, y1 = SM.y1, ds = c.designs, n = ds.length, o = c.overall;
+  let s = HEAD_LINES[i].map((l, j) => T(x0, SUMH + j * lineH, l)).join("");
+  const X = lin(-0.6, n - 0.4, x0, x1);
+  YMT.forEach(([v]) => s += `<path d="M${f(x0)},${f(YM(v))}H${f(x1)}" stroke="${C.grid}" stroke-width="${f(LW.grid)}"/>`);
+  if (c.cells) {
+    const GAP = 1.8, pos = [], span = [];
+    let u = 0;
+    ds.forEach((d, j) => { const cc = c.cells.filter(x => x.group === d.group); span.push([u, u + cc.length - 1]); cc.forEach(x => pos.push([u++, x, d])); u += GAP; });
+    const XC = lin(-0.9, u - GAP - 0.1, x0, x1), RC = 0.4;
+    ds.forEach((d, j) => {
+      const [a, b] = span[j];
+      if (j) s += `<path d="M${f((XC(span[j - 1][1]) + XC(a)) / 2)},${f(y0)}V${f(y1)}" stroke="${ds[j - 1].T_C !== d.T_C ? C.sep : C.grid}" stroke-width="${f(LW.grid)}"/>`;
+    });
+    pos.forEach(([p, x, d]) => {
+      const xx = XC(p), ya = YM(x.crps_k0), yb = YM(x.crps_k), col = x.gain > 0 ? C.pfn : REFC;
+      const m = line([[xx, ya], [xx, yb]], col, LW.data, { cls: "crv" }) + marker("circle", xx, ya, RC, C.pfn, true) + marker("circle", xx, yb, RC, C.pfn, false);
+      s += ST.mark(x, m);
+      hits += `<rect class="hit" x="${f(xx - 0.4)}" y="${f(Math.min(ya, yb) - 0.8)}" width="0.8" height="${f(Math.abs(yb - ya) + 1.6)}" fill="transparent" data-t="${esc(`Query cell ${x.q}${x.q === c.example.q ? " — the example's query cell" : ""}\n${d.design} (${d.lab}, ${fmtT(d.T_C)} °C; ${d.n_base} reference-design cells)\n${x.n_rows} scored k = ${KC(c)} episodes (horizons × 3 reference draws)\n${MS} k = 0: ${f4(x.crps_k0)} → k = ${KC(c)}: ${f4(x.crps_k)} (gain ${(x.gain >= 0 ? "+" : "") + f4(x.gain)})\npair mean: ${f4(d.crps_k0)} → ${f4(d.crps_k)}` + ST.tip(x))}"/>`;
+    });
+    ds.forEach((d, j) => cyl((XC(span[j][0]) + XC(span[j][1])) / 2, y1 + 3.3, d.family, { r: 0.52, h: 1.3, id: `cyl-${i}-${j}` }));
+  }
+  if (!c.cells) ds.forEach((d, j) => {
+    const x = X(j), ya = YM(d.crps_k0), yb = YM(d.crps_k), up = d.gain > 0, col = up ? C.pfn : REFC;
+    const L = Math.abs(yb - ya), dir = Math.sign(yb - ya);
+    let m = "";
+    if (L > 1.2) m += arrow(`M${f(x)},${f(ya + dir * 0.75)}L${f(x)},${f(yb - dir * 0.7)}`, { col, w: LW.data, s: 0.5, cls: "crv" });
+    else m += line([[x, ya], [x, yb]], col, LW.data, { cls: "crv" });
+    m += marker("circle", x, ya, 0.55, C.pfn, true) + marker("circle", x, yb, 0.55, C.pfn, false);
+    s += ST.mark(d, m);
+    cyl(x, y1 + 3.3, d.family, { r: 0.52, h: 1.3, id: `cyl-${i}-${j}` });
+    hits += `<rect class="hit" x="${f(x - 1.1)}" y="${f(Math.min(ya, yb) - 1)}" width="2.2" height="${f(Math.abs(yb - ya) + 2)}" fill="transparent" data-t="${esc(`${d.design} (${d.lab}, ${(CHEM[d.family] || { name: d.family }).name})${d.group === c.example.group ? " — the example's design" : ""}\n${d.n_q} query cells, ${d.n_rows} scored k = ${KC(c)} episodes\n${MS} k = 0: ${f4(d.crps_k0)} → k = ${KC(c)}: ${f4(d.crps_k)} (gain ${(d.gain >= 0 ? "+" : "") + f4(d.gain)})\nmean over query cells (rows → query cell → design)` + ST.tip(d))}"/>`;
+  });
+  const ylxM = 8.6 + 1.4 * Math.max(0, Math.max(...YMT.map(t => t[1].length)) - 5);
+  s += axes(X, YM, x0, x1, y0, y1, { xt: [], yt: YMT, ylab: true, yl: i === 0 ? D.meta.metric : "", ylx: ylxM });
+  const g = o.gain;
+  return s;
+}
+
+CASES.forEach((c, i) => {
+  const tx0 = px0(i);
+  out += PANEL(tx0, TY, c.letter, c.title, c.model_label && c.model_label !== LM ? c.model_label : null);
+  scenarioGraph(c, i);
+  out += protocolPlot(c, i);
+  out += examplePlot(c, i);
+  out += summaryPlot(c, i);
+});
+
+let H;
+{
+  const SW = 4.4, GT = 1.4, GC = 3.4;
+  const fams = [...new Set(CASES.flatMap(c => c.designs.map(d => d.family)))];
+  const famOrder = ["NMC", "NCA", "LFP", "LCO", "LCO-NMC", "NMC-NCA", "Na"].filter(x => fams.includes(x));
+  const hasBase = false, hasPairs = CASES.some(c => c.id === "formation"), hasCells = CASES.some(c => c.cells);
+  const items = [
+    ["truth", "Measured up to $h$"], ["fut", "Measured after $h$"], ["refs", KMAX > 1 ? "Reference cells" : "Reference cell"],
+    ...(hasBase ? [["base", "Base design: mean EOL"]] : []), ["h", "Prediction start $h$; EOL"],
+    ["k0", `${LM} without reference cells ($k$ = 0)`], ["kK", `${LM} with reference cells (${KTXT})`],
+    ["dmb", `${hasCells ? `Design mean (${CASES.find(c => c.cells).letter}: query cell)` : hasPairs ? "Design or pair mean" : "Design mean"}, $k$ = 0 → ${KTO} (grey: worse)`],
+    ["pq", "Protocol: query"], ["pr", KMAX > 1 ? "Protocol: reference cells" : "Protocol: reference cell"],
+    ["SH", "query = reference"], ["DF", "query ≠ reference"],
+  ];
+  const famW = famOrder.map(fm => 1.6 + 1.0 + measure((CHEM[fm] || { name: fm }).name));
+  let rows, cols, colW, tot;
+  for (rows = 3; ; rows++) {
+    cols = Math.ceil(items.length / rows); colW = [];
+    for (let j = 0; j < cols; j++) colW.push(SW + GT + Math.max(...items.slice(j * rows, j * rows + rows).map(it => measure(it[1]))));
+    tot = colW.reduce((a, b) => a + b, 0) + GC * (cols - 1);
+    if (tot <= W - 6 && items.length % rows !== 1) break;
+  }
+  let x = (W - tot) / 2;
+  colW.forEach((w, j) => {
+    items.slice(j * rows, j * rows + rows).forEach(([k, lab], r) => {
+      const y = LEG.y + r * LEG.dy, ym = y - 0.85;
+      if (k === "truth") out += line([[x, ym], [x + SW, ym]], "#000", LW.thick, { cls: "sw" });
+      else if (k === "fut") out += line([[x, ym], [x + SW, ym]], "#000", LW.data, { dash: DASH.truth, cls: "sw" });
+      else if (k === "refs") out += line([[x, ym], [x + SW, ym]], REFC, LW.data, { cls: "sw" });
+      else if (k === "k0") out += `<rect x="${f(x)}" y="${f(ym - 0.95)}" width="${f(SW)}" height="1.9" fill="${C.band0}"/>` + line([[x, ym], [x + SW, ym]], C.pfn, LW.data, { dash: DASH.k0, cls: "sw" });
+      else if (k === "kK") out += `<rect x="${f(x)}" y="${f(ym - 0.95)}" width="${f(SW)}" height="1.9" fill="${C.band}"/>` + line([[x, ym], [x + SW, ym]], C.pfn, LW.data * 1.15, { cls: "sw" });
+      else if (k === "h") out += line([[x + 1.0, ym - 1.3], [x + 1.0, ym + 1.3]], "#000", LW.axis, { dash: DASH.h, cls: "sw" }) + line([[x + 2.0, ym], [x + SW, ym]], "#000", LW.axis, { dash: DASH.eol, cls: "sw" });
+      else if (k === "pq") out += line([[x, ym], [x + SW, ym]], "#000", LW.data, { cls: "sw" });
+      else if (k === "pr") out += line([[x, ym], [x + SW, ym]], REFC, LW.data * 2.6, { cls: "sw", cap: "butt" });
+      else if (k === "dmb") out += marker("circle", x + 0.6, ym, 0.55, C.pfn, true, "sw") + line([[x + 1.3, ym], [x + 3.0, ym]], C.pfn, LW.data, { cls: "sw" }) + marker("circle", x + 3.7, ym, 0.55, C.pfn, false, "sw");
+      else if (k === "SH" || k === "DF") ball(x + SW / 2, ym, 1.05, k === "SH" ? M.white : M.diff, "leg" + k);
+      else if (k === "ex") out += `<rect x="${f(x + SW / 2 - 1.1)}" y="${f(ym - 1.4)}" width="2.2" height="2.8" fill="#eef1f4"/>`;
+      else if (k === "base") out += line([[x + SW / 2, ym - 1.3], [x + SW / 2, ym + 1.3]], CTX, LW.thin, { dash: DASH.alt, cls: "sw" });
+      else if (k === "fix" || k === "open") tile(x + SW / 2, ym + 1.0, k === "open", { w: 3.6, th: 0.8, td: 1.9, id: "leg" + k });
+      out += T(x + SW + GT, y, lab);
+    });
+    x += w + GC;
+  });
+  const fy = LEG.y + rows * LEG.dy + 0.4, ftot = famW.reduce((a, b) => a + b, 0) + 2.6 * (famW.length - 1) + measure("Chemistry:") + 1.6;
+  let fx = (W - ftot) / 2;
+  out += T(fx, fy, "Chemistry:"); fx += measure("Chemistry:") + 1.6;
+  famOrder.forEach((fm, j) => { cyl(fx + 0.6, fy + 0.45, fm, { r: 0.52, h: 1.3, id: "leg-" + fm }); out += T(fx + 1.6 + 0.6, fy, (CHEM[fm] || { name: fm }).name); fx += famW[j] + 2.6; });
+  H = +(fy + 2.0).toFixed(2);
+}
+
+const url3 = render3(H);
+const svg = `<svg id="fig" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family='${FONT}'>
+<defs>${defs}</defs><rect width="${W}" height="${H}" fill="#fff"/>${under}<image x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" href="${url3}"/>${out}<g class="hov">${hits}</g></svg>`;
+document.getElementById("fig").innerHTML = svg;
+tooltips(document.getElementById("wrap"));
+const sv = document.querySelector("#fig svg");
+document.getElementById("check").textContent = JSON.stringify({ H, PW: +PW.toFixed(2), ...layoutCheck(sv, W, H, [], OBST) });
+ST.apply(sv); ST.key(D, document.getElementById("wrap"));
+document.body.setAttribute("data-done", "1");
+</script>
+</body></html>

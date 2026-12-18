@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<!-- Fig. 7 Role of the physics-informed prior. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. 7 Role of the physics-informed prior.</title>
+<style>
+ body{margin:0;padding:16px;background:#fff;font-family:"Liberation Sans",Arial,sans-serif}
+ #wrap{position:relative;width:171mm}
+ #fig svg{width:171mm;height:auto;display:block}
+ #tip{position:absolute;pointer-events:none;background:#fff;border:0.5px solid #333;border-radius:4px;padding:3px 6px;font:11px "Liberation Sans",Arial,sans-serif;color:#000;display:none;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.15);line-height:1.35}
+ .hit{cursor:crosshair}
+ #check{font:11px monospace;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="wrap"><div id="fig"></div><div id="tip"></div></div><pre id="check"></pre><pre id="axes" style="display:none"></pre>
+<script type="module">
+const fmtN = v => { const s = v.toLocaleString("en-US"), d = s.replace(/,/g, ""); return /^-?\d{1,4}(\.\d+)?$/.test(d) ? d : s.replace(/,/g, "\u00a0"); };
+
+import { PT, LW, METHOD, T, f, lin, logs, logTicks, logMinor, linTicks, marker, polyline, band, whisker, hit,
+         swatch, scaffold, frameAxes, yTicks, grid, yLabel, textWidth } from "../common/lib.js";
+import { vhTray, lockAsset } from "../common/assets.js";
+import * as ST from "../common/status.js";
+const DOB = (x, y, s, { anchor = "start", rot = 0 } = {}) => T(x, y, `$${s}$`, { size: 6, anchor, rot, fill: "#6b737c", cls: "dob" });
+const DOBY = 1.1;
+
+await document.fonts.ready;
+const QS = new URLSearchParams(location.search); const FIG_H = QS.get("h") === "100" ? 100 : 10;
+const SRC = QS.get("data") || "data.json";
+const D = await (await fetch(SRC)).json();
+const META = D.meta;
+if (!QS.get("data") && (META.fig_h ?? 100) !== FIG_H) throw new Error(`data file is for h = ${META.fig_h}, page asked for h = ${FIG_H}`);
+const CMP = new URLSearchParams(location.search).has("cmp");
+const AX = CMP ? await fetch("../cmp_axes.json").then(r => r.ok ? r.json() : null).catch(() => null) : null;
+const OWN = { k: {} };
+const AXV = (p, k) => { const v = AX?.[p]?.[k]; return typeof v === "number" ? v : null; };
+const UMAX = (own, p, k) => Math.max(own, AXV(p, k) ?? -Infinity);
+const PENDC = "#eceef0", PENDT = "#8a8f96";
+const PENDBOX = (x0, y0, x1, y1, txt = "pending") => `<rect class="pend" x="${f(x0)}" y="${f(y0)}" width="${f(x1 - x0)}" height="${f(y1 - y0)}" fill="${PENDC}"/>` +
+  T((x0 + x1) / 2, (y0 + y1) / 2 + 0.8, txt, { anchor: "middle", size: 6, fill: PENDT });
+const DISP = { "Foundation model": "Pretrained foundation model", "Foundation model, fine-tuned": "Fine-tuned foundation model",
+               "Foundation model, both": "Foundation model (pretrained → fine-tuned)" };
+const DN = m => DISP[m] ?? META.display?.[m] ?? m;
+const stip = r => ST.tip(r).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+const fmt = (v, d = 4) => v == null ? "–" : (+v).toFixed(d);
+const KS = META.ks, BASE = ["General PFN", "Foundation model", "BattPFN"];
+const mOf = (b, k) => b === "Foundation model" && k > 0 ? "Foundation model, fine-tuned" : b;
+const tint = (hex, a) => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return "#" + c.map(v => Math.round(255 - (255 - v) * a).toString(16).padStart(2, "0")).join(""); };
+const BANDC = b => METHOD[b].band || tint(METHOD[b].col, 0.3);
+const DASH = { h: "0.7 0.6", eol: "1.2 0.8", fut: "0.25 0.75" };
+const niceStep = (span, n) => { const r = span / n, p = 10 ** Math.floor(Math.log10(r)), m = r / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
+const xTicks = (X, py1, vals, lab) => vals.map(v => `<path d="M${f(X(v))},${f(py1)}v0.8" stroke="#000" stroke-width="${f(LW.axis)}"/>` + (lab ? T(X(v), py1 + 3.4, lab(v), { anchor: "middle" }) : "")).join("");
+const tickLab = v => v === 0 ? "0" : String(+v.toPrecision(2));
+
+const W = 171, ML = 2.0, MR = 169.0;
+const TA = 4.6, TA2 = 8.4;
+const PHA = 21.5, P0A = 17.1, P1A = P0A + PHA;
+const P0B = P1A + 9.6, P1B = P0B + PHA;
+const CHEM = { Na: "Na-ion", NMC: "NMC", NCA: "NCA", LFP: "LFP", LCO: "LCO", LMO: "LMO" };
+const idLine = EX => `*${EX.case_name}* · ${CHEM[EX.family] ?? EX.family} · ${EX.lab}`;
+const GAA = 4.0, PW = (MR - ML - 9.6 - 2 * GAA - 7.4 - 13.8) / 4, BT = ML + 9.6 + 2 * PW + GAA + 7.4, BRX = BT + 2.2, BX0 = BT + 13.8;
+const PWA = PW, PWB = PW;
+const AAX = [ML + 9.6, ML + 9.6 + PW + GAA];
+const BXS = [BX0, BX0 + PW + GAA];
+const KB = Math.max(...D.examples.a.show.map(s => s[1]));
+const BROWS = [[0, "$k$ = 0"], [KB, `$k$ = ${KB}, in context`]];
+if (Math.max(...BROWS.map(r => textWidth(r[1]))) > PHA - 0.5) throw new Error("b row label longer than the plot height");
+const LEGY = P1B + 15.0;
+const TC = LEGY + 9.6, PHC = 26.0, RL1 = TC + 5.6, R1 = TC + 4.0, RB = R1 + PHC;
+const CX0 = ML + 12.0, CX1 = MR - 1.0, CG = 14.5, CWC = (CX1 - CX0 - 2 * CG) / 3;
+const CXP = [0, 1, 2].map(i => [CX0 + i * (CWC + CG), CX0 + i * (CWC + CG) + CWC]);
+const H = +(RB + 10.0).toFixed(1);
+const F = scaffold(W, H);
+const XKf = (x0, x1) => { const s = (x1 - x0 - 4.0) / (KS.length - 1); return k => x0 + 2.0 + KS.indexOf(k) * s; };
+const DXM = { "General PFN": -0.7, "Foundation model": 0.7, "BattPFN": 0 };
+
+function examplePanel(EX, letter, title, posOf, PW, kind, tx) {
+  const shows = EX.show.map(([b, k]) => EX.runs.find(r => r.base === b && r.k === k));
+  const pos = shows.map(posOf);
+  const pX0 = Math.min(...pos.map(p => p[0])), pX1 = Math.max(...pos.map(p => p[0])) + PW, PLAST = Math.max(...pos.map(p => p[1])), PFIRST = Math.min(...pos.map(p => p[1]));
+  F.out += `<g class="pair">${F.title(tx, TA, letter, title)}</g>`;
+  const ix = tx + 3.0;
+  F.out += T(ix, TA2, idLine(EX));
+  const cd = EX.candidate || {};
+  F.hits += hit(ix + 12, TA2 - 1, `<b>Example ${letter}</b> (${cd.rank != null ? `candidate ${cd.rank} of a pre-registered search` : cd.note})<br>${EX.rule}` +
+    `<br>${EX.case_name} (${EX.case_desc}); design ${EX.group}<br>query ${EX.q}; prediction start ${EX.h.toFixed(1)} EFC` +
+    EX.runs.filter(r => r.k > 0).slice(0, 1).map(r => `<br>references: ${r.ctx.join(", ")}`).join("") + stip(EX), 1.6);
+  const q = EX.record.query;
+  const xEnd = EX.x_max ?? Math.max(q.at(-1)[0], EX.eol ?? 0, EX.h * 1.3) * 1.05;
+  OWN[letter] = { xMax: +xEnd.toFixed(3), yTop: Math.ceil(Math.max(...q.map(p => p[1])) * 50) / 50 };
+  const xMax = UMAX(xEnd, letter, "xMax"), xs_ = niceStep(xMax, 3);
+  const y0 = 0.765, yTop = UMAX(OWN[letter].yTop, letter, "yTop");
+  const cut = (tr, xa = 0, xb = xMax) => tr.filter(p => p[0] >= xa && p[0] <= xb && p[1] >= y0);
+  function cornerFor(r, i, Y) {
+    const px0 = pos[i][0], px1 = px0 + PW, X = lin(0, xMax, px0, px1), P0 = pos[i][1], P1 = P0 + PHA;
+    const dn = r.dense.filter(p => p[0] <= xMax), med = [];
+    for (let j = 0; j < dn.length; j++) { const p = dn[j]; if (p[2] < 0.8) { if (j) { const pa = dn[j - 1], t = pa[0] + (p[0] - pa[0]) * (pa[2] - 0.8) / (pa[2] - p[2]); med.push([X(t), Y(0.8)]); } break; } med.push([X(p[0]), Y(p[2])]); }
+    const l1 = `MAE ${r.env_mae.toFixed(3)}`, l2 = `${Math.round(100 * r.env_cov80)}% in band`;
+    const bw = Math.max(textWidth(l1), textWidth(l2)) + 0.6, bh = 6.0;
+    const W10 = p => [p[0], p[1], 1000];
+    const pts = [...med.map(W10), ...cut(q).map(p => W10([X(p[0]), Y(p[1])])),
+                 ...dn.flatMap(p => [0, 0.25, 0.5, 0.75, 1].map(u => { const lo = Math.max(p[1], 0.8), hi = Math.max(p[3], 0.8); return [X(p[0]), Y(lo + u * (hi - lo))]; })),
+                 ...linTicks(0, P1 - P0, 0.5).map(v => W10([X(EX.h), P0 + v]))];
+    const yb0 = Y(0.8) - 1.0 - bh;
+    const corners = [[px0 + 1.0, yb0], [px1 - 1.0 - bw, yb0], [px0 + 1.0, P0 + 0.8], [px1 - 1.0 - bw, P0 + 0.8], [X(EX.h) + 0.9, yb0], [(px0 + px1 - bw) / 2, yb0]].filter(([x]) => x + bw <= px1 - 0.5 && !(x - 0.6 < X(EX.h) && X(EX.h) < x + bw + 0.6));
+    const busy = ([cx, cy]) => pts.filter(([x, y]) => x > cx - 1.0 && x < cx + bw + 1.0 && y > cy - 0.8 && y < cy + bh + 0.8).reduce((a, p) => a + (p[2] ?? 1), 0);
+    const c = corners.reduce((a, c) => busy(c) < busy(a) ? c : a);
+    return dict_(c[0], c[1], busy(c), bw, bh, l1, l2);
+  }
+  function dict_(cx, cy, b, bw, bh, l1, l2) { return { cx, cy, b, bw, bh, l1, l2 }; }
+  let y1 = yTop + 0.045;
+  OWN[letter].y1 = +y1.toFixed(4); y1 = UMAX(y1, letter, "y1");
+  const yt = linTicks(0.8, y1, 0.1);
+  shows.forEach((r, i) => {
+    const b = r.base, m = r.method, st = METHOD[m], px0 = pos[i][0], px1 = px0 + PW, X = lin(0, xMax, px0, px1);
+    const P0 = pos[i][1], P1 = P0 + PHA, Y = lin(y0, y1, P1, P0), HA1 = P0 - 4.6, HA2 = P0 - 1.7;
+    let s = grid(px0, px1, Y, yt) + frameAxes(px0, px1, P0, P1) + yTicks(px0, Y, yt, v => v.toFixed(1), linTicks(0.85, y1, 0.1).filter(v => !yt.includes(v)), { labels: px0 === pX0 });
+    s += xTicks(X, P1, linTicks(0, xMax, xs_), P0 === PLAST ? (v => v > 0.96 * xMax ? "" : fmtN(v)) : null);
+    if (P0 === PFIRST) s += `<g class="own">${marker(st.mk, px0 + 0.9, HA1 - 0.85, st.col, st.fill)}${T(px0 + 2.4, HA1, `*${DN(kind === "ft" ? m : b)}*`)}</g>`;
+    s += `<path d="M${f(px0 + LW.axis)},${f(Y(0.8))}H${f(px1)}" stroke="#000" stroke-width="${f(LW.thin)}" stroke-dasharray="${DASH.eol}"/>`;
+    s += `<path d="M${f(X(EX.h))},${f(P0)}V${f(P1)}" stroke="#000" stroke-width="${f(LW.thin)}" stroke-dasharray="${DASH.h}"/>`;
+    const dn = r.dense.filter(p => p[0] <= xMax);
+    const clip = `clip${letter}${i}`;
+    F.defs += `<clipPath id="${clip}"><rect x="${f(px0)}" y="${f(P0)}" width="${f(PW)}" height="${f(Y(0.8) - P0)}"/></clipPath>`;
+    s += ST.mark(r, `<g clip-path="url(#${clip})">` + band(dn.map(p => [X(p[0]), Y(Math.max(p[1], y0 - 0.01)), Y(Math.max(p[3], y0 - 0.01))]), BANDC(b), b === "BattPFN" ? 0.75 : 0.6) + `</g>`);
+    const med = [];
+    for (let j = 0; j < dn.length; j++) { const p = dn[j]; if (p[2] < 0.8) { if (j) { const pa = dn[j - 1], t = pa[0] + (p[0] - pa[0]) * (pa[2] - 0.8) / (pa[2] - p[2]); med.push([X(t), Y(0.8)]); } break; } med.push([X(p[0]), Y(p[2])]); }
+    s += ST.mark(r, polyline(med, st.col, { w: LW.data, dash: METHOD[b].dash }));
+    if (kind === "ft") {
+      const [e10, e50, e90] = r.eol_q, yb = Y(0.8) + 1.5;
+      const xa = X(Math.max(e10, 0)), xb = Math.min(X(e90), px1);
+      s += ST.mark(r, `<path d="M${f(xa)},${f(yb)}H${f(xb)}" stroke="${st.col}" stroke-width="${f(1.3 * PT)}" stroke-linecap="butt"/>` +
+        (e50 <= xMax ? `<path d="M${f(X(e50))},${f(yb - 0.9)}v1.8" stroke="${st.col}" stroke-width="${f(1.0 * PT)}"/>` : "") +
+        (e90 > xMax ? `<path d="M${f(px1 - 1.0)},${f(yb - 0.6)}L${f(px1)},${f(yb)}L${f(px1 - 1.0)},${f(yb + 0.6)}" fill="none" stroke="${st.col}" stroke-width="${f(0.8 * PT)}"/>` : ""));
+      F.hits += hit((xa + xb) / 2, yb, `<b>${DN(m)}</b>: predicted EOL 80% interval ${e10.toFixed(0)}–${e90.toFixed(0)} EFC, median ${e50.toFixed(0)}` +
+        (EX.eol ? `<br>measured EOL ${EX.eol.toFixed(0)} EFC: ${EX.eol >= e10 && EX.eol <= e90 ? "inside" : "outside"} the interval` : "") + stip(r), 1.0);
+      if (EX.eol) s += `<path d="M${f(X(EX.eol))},${f(Y(0.8) - 1.1)}v2.2" stroke="#000" stroke-width="${f(1.1 * PT)}"/>`;
+    }
+    s += polyline(cut(q, 0, EX.h).map(p => [X(p[0]), Y(p[1])]), "#000", { w: 1.5 * PT });
+    s += polyline(cut(q, EX.h).map(p => [X(p[0]), Y(p[1])]), "#000", { w: 1.1 * PT, dash: DASH.fut, cls: "dl fut" });
+    F.hits += hit((px0 + px1) / 2, P0 + 3, `<b>${DN(m)}</b>, <i>k</i> = ${r.k}${r.fine_tuned ? ` (fine-tuned, lr ${META.fine_tuning.lr}, ${META.fine_tuning.steps} steps, ${r.t_adapt_s.toFixed(2)} s here)` : ""}` +
+      `<br>future-SOH MAE ${fmt(r.env_mae)} (envelope label); 80% band holds ${(100 * r.env_cov80).toFixed(0)}% of the future points` +
+      `<br>SOH CRPS ${fmt(r.crps_soh)}; predicted EOL ${r.eol_q[1].toFixed(0)} EFC (80%: ${r.eol_q[0].toFixed(0)}–${r.eol_q[2].toFixed(0)})` +
+      (r.ctx.length ? `<br>references: ${r.ctx.join(", ")}` : "") + stip(r), 1.4);
+    dn.filter((_, j) => j % 14 === 7).forEach(p => { if (p[2] >= y0) F.hits += hit(X(p[0]), Y(p[2]), `<b>${DN(m)}</b>, <i>k</i> = ${r.k}<br>${p[0].toFixed(0)} EFC: median SOH ${p[2].toFixed(3)}, 80% band ${p[1].toFixed(3)}–${p[3].toFixed(3)}` + stip(r), 0.8); });
+    F.out += s;
+  });
+  [...new Set(pos.map(p => p[1]))].forEach(p0 => { F.out += yLabel(pX0 - 7.6, p0, p0 + PHA, "SOH"); });
+  BROWS.forEach(([k, l], j) => { const p0 = j ? P0B : P0A; F.out += T(BRX, p0 + PHA / 2, l, { anchor: "middle", rot: -90 }); });
+  F.out += T((pX0 + pX1) / 2, PLAST + PHA + 7.4, "Cycles (EFC)", { anchor: "middle" });
+}
+const EA = D.examples.a;
+examplePanel(EA, "b", "Role of the prior", r => [BXS[r.base === "BattPFN" ? 0 : 1], r.k === 0 ? P0A : P0B], PWB, "prior", BT);
+
+const REAL = "#3a3f45";
+{
+  const PAD = D.prior_a, LV = PAD.meta.levels;
+  const PRI = [["physics", "BattPFN", "physics-informed prior"], ["general", "General PFN", "generic prior"]];
+  const segs = pts => { let d = "", pen = false; pts.forEach(q => { if (!q || !isFinite(q[0]) || !isFinite(q[1])) { pen = false; return; } d += (pen ? "L" : "M") + f(q[0]) + "," + f(q[1]); pen = true; }); return d; };
+  const thin = (d, col, w, op) => d ? `<path class="ps" d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-opacity="${op}" stroke-linejoin="round" stroke-linecap="round"/>` : "";
+  let nc = 0; const clip = (x0, y0, x1, y1) => { const id = "cla" + (nc++); F.defs += `<clipPath id="${id}"><rect x="${f(x0)}" y="${f(y0)}" width="${f(x1 - x0)}" height="${f(y1 - y0)}"/></clipPath>`; return id; };
+  const pow10 = e => e === 0 ? "1" : e === 1 ? "10" : `10^${e}^`;
+  const cellsOf = k => k === "real" ? PAD.real.cells : PAD.prior[k].cells;
+  const allT = ["physics", "general", "real"].flatMap(k => cellsOf(k).flatMap(c => c.T)).filter(v => v != null && v > 0);
+  let XE = [Math.floor(Math.log10(Math.min(...allT))), Math.ceil(Math.log10(Math.max(...allT)))];
+  const fv = ["physics", "general", "real"].flatMap(k => cellsOf(k).flatMap(c => c.f)).filter(v => v != null).sort((u, v) => u - v);
+  const qtl = q => fv[Math.min(fv.length - 1, Math.max(0, Math.round(q * (fv.length - 1))))];
+  let FR = [Math.floor(qtl(0.01)), Math.ceil(qtl(0.99))];
+  OWN.a = { XE: XE.slice(), FR: FR.slice() };
+  if (AX?.a?.XE) XE = [Math.min(XE[0], AX.a.XE[0]), Math.max(XE[1], AX.a.XE[1])];
+  if (AX?.a?.FR) FR = [Math.min(FR[0], AX.a.FR[0]), Math.max(FR[1], AX.a.FR[1])];
+  const FT = []; { const st = (FR[1] - FR[0]) > 6 ? 2 : 1; for (let v = Math.ceil(FR[0] / st) * st; v <= FR[1]; v += st) FT.push(v); }
+  const SR = [0.8, 1.0], STK = [0.8, 0.9, 1.0];
+  const pc = (v, d = 1) => (100 * v).toFixed(v < 0.01 ? 2 : d);
+  F.out += `<g class="pair">${F.title(ML, TA, "a", "What each prior generates")}</g>`;
+  PRI.forEach(([key, meth, ttl], j) => {
+    const p = PAD.prior[key], st = METHOD[meth], col = st.col, px0 = AAX[j], px1 = px0 + PWA;
+    F.out += `<g class="own">${marker(st.mk, px0 + 0.9, P0A - 4.6 - 0.85, col, st.fill)}${T(px0 + 2.4, P0A - 4.6, `*${DN(meth)}*`)}</g>` + T(px0, P0A - 1.7, ttl);
+    {
+      const X = logs(10 ** (XE[0] - 0.18), 10 ** (XE[1] + 0.12), px0, px1), Y = lin(SR[0], SR[1], P1A, P0A), cl = clip(px0, P0A - 0.4, px1, P1A);
+      let s = `<g clip-path="url(#${cl})">` + cellsOf(key).map(c => thin(segs(c.T.map((t, i) => t != null && t > 0 ? [X(t), Y(LV[i])] : null)), col, 0.22, 0.65)).join("") +
+        cellsOf("real").map(c => thin(segs(c.T.map((t, i) => t != null && t > 0 ? [X(t), Y(LV[i])] : null)), REAL, 0.15, 0.55)).join("") + "</g>";
+      s += frameAxes(px0, px1, P0A, P1A) + yTicks(px0, Y, STK, v => v.toFixed(1), [0.85, 0.95], { labels: j === 0 });
+      const xt = []; for (let e = XE[0]; e <= XE[1]; e++) xt.push(10 ** e);
+      s += xTicks(X, P1A, xt, v => { const e = Math.round(Math.log10(v)); return (e - XE[0]) % 2 === 0 ? pow10(e) : ""; });
+      F.out += ST.mark(p, s);
+      F.hits += hit((px0 + px1) / 2, (P0A + P1A) / 2, `<b>${DN(meth)}, ${ttl}</b>: ${p.cells.length} of ${fmtN(p.n_total)} cells` +
+        `<br>SOH path = first-crossing EFC of each SOH level; non-decreasing (valid) paths: ${pc(p.stats.monotone)}% of ${fmtN(p.stats.n)} cells` +
+        `<br>real cells: ${pc(PAD.real.stats.monotone)}% of ${fmtN(PAD.real.stats.n)}` + stip(p), 3.0);
+    }
+    {
+      const X = lin(SR[1] + 0.012, SR[0] - 0.012, px0, px1), Y = lin(FR[0], FR[1], P1B, P0B), cl = clip(px0, P0B - 0.4, px1, P1B);
+      let s = `<g clip-path="url(#${cl})">` + cellsOf(key).map(c => thin(segs(c.f.map((v, i) => v != null ? [X(LV[i]), Y(v)] : null)), col, 0.22, 0.65)).join("") +
+        cellsOf("real").map(c => thin(segs(c.f.map((v, i) => v != null ? [X(LV[i]), Y(v)] : null)), REAL, 0.15, 0.55)).join("") + "</g>";
+      s += frameAxes(px0, px1, P0B, P1B) + yTicks(px0, Y, FT, v => String(v).replace("-", "−"), [], { labels: j === 0 });
+      s += xTicks(X, P1B, STK.slice().reverse(), v => v.toFixed(1));
+      F.out += ST.mark(p, s);
+      F.hits += hit((px0 + px1) / 2, (P0B + P1B) / 2, `<b>${DN(meth)}, ${ttl}</b>: log10 Var ΔQ(V) at each SOH-level crossing` +
+        `<br>values inside the 1–99% range of the ${fmtN(PAD.real.stats.n)} real cells: ${pc(p.stats.feat_in_real)}% (${fmtN(p.stats.n)} cells); real cells ${pc(PAD.real.stats.feat_in_real)}%` + stip(p), 3.0);
+    }
+  });
+  F.out += yLabel(AAX[0] - 7.6, P0A, P1A, "SOH") + yLabel(AAX[0] - 7.0, P0B, P1B, "log~10~ Var Δ$Q$($V$)");
+  F.out += T((AAX[0] + AAX[1] + PWA) / 2, P1A + 7.2, "Cycles (EFC)", { anchor: "middle" }) + T((AAX[0] + AAX[1] + PWA) / 2, P1B + 7.4, "SOH", { anchor: "middle" });
+}
+
+{
+  const sw = 5.0, tg = 1.2, gap = 4.6;
+  const items = [
+    { label: DN("BattPFN"), draw: (x, y) => swatch("BattPFN", x, y, { len: sw }) },
+    { label: DN("General PFN"), draw: (x, y) => swatch("General PFN", x, y, { len: sw }) },
+    { label: "measured up to $h$", draw: (x, y) => polyline([[x, y], [x + sw, y]], "#000", { w: 1.5 * PT, cls: "sw" }) },
+    { label: "measured after $h$", draw: (x, y) => polyline([[x, y], [x + sw, y]], "#000", { w: 1.1 * PT, dash: DASH.fut, cls: "sw" }) },
+    { label: "real cells", draw: (x, y) => [-0.5, 0, 0.5].map(d => `<path class="sw" d="M${f(x)},${f(y + d)}L${f(x + sw)},${f(y + d - 0.25)}" stroke="${REAL}" stroke-width="0.16" stroke-opacity="0.55"/>`).join("") },
+    { label: "median, 80% band", draw: (x, y) => `<rect x="${f(x)}" y="${f(y - 1.0)}" width="${f(sw)}" height="2.0" fill="#d9dde2"/>` + polyline([[x, y], [x + sw, y]], "#55595e", { cls: "sw" }) },
+    { label: "95% CI", draw: (x, y) => `<path class="sw" d="M${f(x + sw / 2)},${f(y - 1.2)}V${f(y + 1.2)}" stroke="#55595e" stroke-width="${f(LW.thin)}"/>` },
+  ];
+  const wOf = o => sw + tg + textWidth(o.label);
+  const rows = [[]]; let acc = 0;
+  items.forEach(o => { const w = wOf(o) + (rows.at(-1).length ? gap : 0); if (acc + w > MR - ML - 2 && rows.at(-1).length) { rows.push([]); acc = 0; } rows.at(-1).push(o); acc += wOf(o) + (rows.at(-1).length > 1 ? gap : 0); });
+  const rowW = r => r.reduce((s, o) => s + wOf(o), 0) + gap * (r.length - 1);
+  if (rows.length === 2 && rowW(items.slice(0, 4)) <= MR - ML - 2) rows.splice(0, 2, items.slice(0, 4), items.slice(4));
+  rows.forEach((row, ri) => {
+    const tot = row.reduce((s, o) => s + wOf(o), 0) + gap * (row.length - 1);
+    let x = (ML + MR) / 2 - tot / 2; const y = LEGY - (rows.length - 1) * 1.8 + ri * 3.6;
+    row.forEach(o => { F.out += `<g class="own">${o.draw(x, y - 0.85)}${T(x + sw + tg, y, o.label)}</g>`; x += wOf(o) + gap; });
+  });
+}
+
+{
+  const row = D.c_pool4, UK = row.ks, MD = Object.fromEntries(D.c_metrics.map(m => [m.id, m.id === "eol_w80" ? { ...m, label: "80% lifetime range" } : m]));
+  F.out += `<g class="pair">${F.title(CX0 - 10.0, TC, "c", "Same reference cells, different priors")}</g>`;
+  const cols = [
+    { id: "crps_soh", d: [0.005, 0.04], tk: [0.005, 0.01, 0.02, 0.04], lab: tickLab, dg: 4 },
+    { id: "eol_w80", d: [1, 3000], tk: [1, 3, 10, 30, 100, 300, 1000], lab: v => `${v}×`, dg: 1 },
+    { id: "crps_eol", d: [0.05, 1.5], tk: [0.05, 0.1, 0.2, 0.5, 1], lab: tickLab, dg: 3 }];
+  const CN = D.c_per_case.cases.map(c => c.name.toLowerCase()).join(", ");
+  cols.forEach((cl, j) => {
+    const [x0, x1] = CXP[j], X = lin(-0.5, 4.5, x0, x1), [d0, d1] = cl.d, Y = logs(d0, d1, RB, R1);
+    const minor = logMinor(d0, d1).filter(v => !cl.tk.some(t => Math.abs(t - v) < 1e-12));
+    let s = grid(x0, x1, Y, cl.tk) + frameAxes(x0, x1, R1, RB) + yTicks(x0, Y, cl.tk, cl.lab, minor);
+    s += UK.map(k => `<path d="M${f(X(k))},${f(RB)}v0.8" stroke="#000" stroke-width="${f(LW.axis)}"/>` + T(X(k), RB + 3.4, String(k), { anchor: "middle" })).join("");
+    let back = "", top = "";
+    for (const m of ["General PFN", "BattPFN"]) {
+      const st = METHOD[m], rs = row.series[m];
+      const P = rs.map(r => ({ r, v: r[cl.id], x: X(r.k) + (m === "BattPFN" ? 0.45 : -0.45) }));
+      back += ST.mark(rs, polyline(P.map(p => [p.x, Y(p.v.est)]), st.col, { dash: st.dash }));
+      P.forEach(({ r, v, x }) => {
+        back += ST.mark(r, whisker(x, Y(Math.min(v.hi, d1)), Y(Math.max(v.lo, d0)), st.col));
+        top += ST.mark(r, marker(st.mk, x, Y(v.est), st.col, st.fill, 1.0));
+        const num = q => cl.id === "eol_w80" ? `${q.toFixed(q < 10 ? 1 : 0)}×` : q.toFixed(cl.dg);
+        const pd = r.paired && r.paired[cl.id];
+        const pc = D.c_per_case.cases.map(c => `${c.name} ${num(r.per_case[c.id][cl.id].est)}`).join("; ");
+        F.hits += hit(x, Y(v.est), `<b>${DN(m)}</b>, <i>k</i> = ${r.k}: ${MD[cl.id].label} ${num(v.est)} [95% CI ${num(v.lo)}–${num(v.hi)}]` +
+          `<br>${MD[cl.id].defn}<br>${row.name}: ${CN} (equal weight)<br>per use case: ${pc}` +
+          (pd ? `<br>paired difference BattPFN − General PFN ${pd.est.toFixed(cl.dg)} [95% CI ${pd.lo.toFixed(cl.dg)}–${pd.hi.toFixed(cl.dg)}]` : "") +
+          `<br>${r.n_designs} designs · ${r.n_cells} query cells · ${r.n_rows} predictions (sum over the use cases)` + stip(r), 0.8);
+      });
+    }
+    F.out += s + back + top + yLabel(x0 - Math.max(8.6, 1.4 + Math.max(...cl.tk.map(t => textWidth(cl.lab(t)))) + 3.4), R1, RB, MD[cl.id].label);
+  });
+  F.out += T((CXP[0][0] + CXP.at(-1)[1]) / 2, RB + 7.2, "Reference cells, $k$", { anchor: "middle" });
+}
+
+F.finish();
+document.getElementById("axes").textContent = JSON.stringify(OWN);
+ST.apply(document.querySelector("#fig svg")); ST.key(D, document.getElementById("wrap"));
+if (!/HeadlessChrome/.test(navigator.userAgent)) console.log(document.getElementById("check").textContent);
+</script>
+</body></html>

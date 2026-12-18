@@ -1,0 +1,12 @@
+# conda env create -f environment.yml && conda activate battpfn
+# GPU: install the PyTorch build that matches your CUDA driver (https://pytorch.org/get-started/locally/) before
+# `pip install -e .` if the default wheel does not fit. The released results were made with Python 3.11, PyTorch 2.9
+# (CUDA 13.0), NumPy 2.4, pandas 2.3, SciPy 1.17.
+name: battpfn
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - -e .[figures,test]

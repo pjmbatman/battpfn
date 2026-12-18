@@ -1,0 +1,12 @@
+# Generic prior of the General PFN: random structural causal models, no battery knowledge
+# (battpfn/prior/generic.py). Output folders are relative to data/prior. CPU only; ~1 min per set on one core.
+
+sets:
+  - out: general_pfn/set0       # val.npz (300 tasks, validation) + tab0-5.npz (60,000 tasks)
+    n_tasks: 60000
+    seed: 0
+  - out: general_pfn/set1       # tab0-5.npz (60,000 tasks): 2x training data
+    n_tasks: 60000
+    seed: 13
+chunk: 10000                    # tasks per table file
+n_val: 300                      # validation tasks (val.npz)

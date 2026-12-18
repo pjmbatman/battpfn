@@ -1,0 +1,78 @@
+<h2 class="ti">Table S4 Physics-informed prior compared with the real cells.</h2>
+<p class="cap">Real cells: 1001 cells of 25 designs after the physical-plausibility cleaning. Synthetic cells: 24 712 synthetic cells of 1750 designs that were not used in training, generated with a separate random seed. Lifetime is the number of equivalent full cycles (EFC) to SOH 0.80; spread is the standard deviation of the natural logarithm of lifetime.</p>
+
+<h3 class="sub">(a) Cell-level comparison: feature ranges, knees, rank correlations and lifetime spread by level</h3>
+<p class="cap">The synthetic cells span the ranges of the real-cell summary features, the share of designs that show a knee and the rank relation between early-life signals and lifetime. The lifetime spread between cells of the same design under the same test condition is slightly wider than in the real cells; the lifetime spread across test conditions is comparable to that of the real cells.</p>
+<div class="scroll"><table class="t">
+<thead>
+<tr><th>Quantity</th><th>Synthetic cells</th><th>Real cells</th></tr>
+</thead>
+<tbody>
+<tr><td>Share of the 29 summary features<sup>1</sup> inside the synthetic-cell range (0.5th–99.5th percentile), per value</td><td>–</td><td>98.4% (design median 99.7%; 19 of 25 designs ≥ 97%; lowest SNL LFP 77.7%)</td></tr>
+<tr><td>Same share, per cell: cells with all features inside the range / cells with at most one feature outside</td><td>–</td><td>77.1% / 90.9%</td></tr>
+<tr><td>Knee share<sup>2</sup>, design mean (designs with at least 4 cells reaching SOH 0.80)</td><td>0.37 (1602 designs)</td><td>0.40 (19 designs)</td></tr>
+<tr><td>Designs with knees in at least half of their cells / designs without knees</td><td>37% / 37%</td><td>42% / 37%</td></tr>
+<tr><td>Knee share<sup>2</sup>, all cells</td><td>0.38</td><td>0.59 (717 cells; large designs with pronounced knees, MATR, HUST and Stanford, carry much of the weight)</td></tr>
+<tr><td>Within-design rank correlation<sup>3</sup> between features at 80 EFC and lifetime: SOH / energy efficiency / mean discharge voltage / mean charge voltage</td><td>+0.64 / +0.52 / +0.23 / −0.44</td><td>+0.44 / +0.23 / +0.32 / −0.42</td></tr>
+<tr><td>Same rank correlation: CV time fraction / change in internal resistance / ΔQ(V) mean / ΔQ(V) variance</td><td>−0.17 / −0.19 / +0.52 / −0.44</td><td>−0.25 / −0.19 / +0.42 / −0.36</td></tr>
+<tr><td>Sign agreement of the rank correlations</td><td colspan="2">8 / 8</td></tr>
+<tr><td>Lifetime spread, cells: same design, same test condition<sup>4</sup></td><td>0.26</td><td>0.22</td></tr>
+<tr><td>Lifetime spread, test conditions: same design, condition difference small → large<sup>4</sup> (increment above the cell spread)</td><td>0.37 / 0.50 / 0.62 / 1.05</td><td>0.37 / 0.60 / 0.71 / 1.06</td></tr>
+<tr><td>Lifetime spread, designs: different designs of the same material (synthetic) or of the same chemistry from different laboratories (real), same test condition (increment)</td><td>0.58</td><td>0.28 (6 design pairs)</td></tr>
+<tr><td>Lifetime spread set by the prior at each level<sup>5</sup> (design median, 5th–95th percentile): cell / lot / test-condition shift</td><td>0.09 (0.04–0.23) / 0.18 (0.08–0.38) / 0.35 (0.17–0.53)</td><td>–</td></tr>
+</tbody>
+</table></div>
+<p class="fn"><sup>1</sup> 16 static features of the protocol and the first valid cycle (voltage window, charge and discharge current, temperature, mean charge and discharge voltage, energy efficiency, internal resistance, CV time fraction, dQ/dV peak position and height, capacity fraction), 11 trajectory features at 80 EFC, and SOH at 20 and 40 EFC. Synthetic-cell ranges are taken from synthetic cells cycled with full discharge.</p>
+<p class="fn"><sup>2</sup> Share of cells whose degradation between SOH 0.85 and 0.80 is more than twice as fast as between SOH 0.95 and 0.90.</p>
+<p class="fn"><sup>3</sup> Median across designs of the Spearman rank correlation measured within each design with at least 8 cells (16 real designs).</p>
+<p class="fn"><sup>4</sup> Same test condition: charge and discharge current, temperature and voltage window practically identical (for real cells, the same recorded protocol). The condition difference is the sum of the differences in charge and discharge current (logarithmic), temperature (in units of 10 K) and voltage window, binned as 0.08–0.25 / 0.25–0.6 / 0.6–1.2 / &gt; 1.2.</p>
+<p class="fn"><sup>5</sup> Spread that the generator places on the lifetime scale before the physical response: cell = cell-to-cell ageing spread plus the cell share of the latent quality variable; lot = lot-to-lot shift plus the lot share of the latent quality variable (designs with more than one lot); test-condition shift = log-lifetime shift shared by the cells of one design under one protocol (residual layer, Table S1).</p>
+
+<h3 class="sub">(b) Coverage of single-factor condition responses</h3>
+<p class="cap">For two test conditions on the same design that differ only in current or only in temperature, the difference in log lifetime is compared with the predictive distribution that the prior gives for the same design and condition pair. All temperature responses fall within the 5th–95th percentiles. The 45 current pairs outside the range are all MATR LFP fast-charge pairs.</p>
+<div class="scroll"><table class="t">
+<thead>
+<tr><th>Factor</th><th>Design</th><th>Pairs</th><th>Prior prediction: inside / edge / outside</th></tr>
+</thead>
+<tbody>
+<tr><td>Temperature</td><td>UMich 2.36 A h (baseline / fast formation)</td><td>1 / 1</td><td>1 / 0 / 0, 1 / 0 / 0</td></tr>
+<tr><td></td><td>UMich 5 A h</td><td>12</td><td>12 / 0 / 0</td></tr>
+<tr><td></td><td>SNL LFP</td><td>4</td><td>4 / 0 / 0</td></tr>
+<tr><td></td><td>SNL NCA</td><td>5</td><td>5 / 0 / 0</td></tr>
+<tr><td></td><td>SNL NMC</td><td>1</td><td>1 / 0 / 0</td></tr>
+<tr><td></td><td>Tongji NCA / Tongji NMC</td><td>3 / 3</td><td>3 / 0 / 0, 3 / 0 / 0</td></tr>
+<tr class="tot"><td></td><td>Temperature, total</td><td>30</td><td>30 / 0 / 0 (100 / 0 / 0%)</td></tr>
+<tr><td>Current</td><td>HUST LFP</td><td>2625</td><td>2624 / 1 / 0</td></tr>
+<tr><td></td><td>MATR LFP</td><td>2211</td><td>1955 / 211 / 45</td></tr>
+<tr><td></td><td>ISU NMC</td><td>78</td><td>78 / 0 / 0</td></tr>
+<tr><td></td><td>SDU NMC532 2.4 A h</td><td>42</td><td>34 / 8 / 0</td></tr>
+<tr><td></td><td>SNL NMC</td><td>31</td><td>29 / 2 / 0</td></tr>
+<tr><td></td><td>UMich 5 A h</td><td>18</td><td>18 / 0 / 0</td></tr>
+<tr><td></td><td>SNL NCA</td><td>16</td><td>16 / 0 / 0</td></tr>
+<tr><td></td><td>SNL LFP</td><td>7</td><td>7 / 0 / 0</td></tr>
+<tr><td></td><td>Na-ion (270040)</td><td>6</td><td>6 / 0 / 0</td></tr>
+<tr><td></td><td>UL-Purdue NCA</td><td>6</td><td>5 / 1 / 0</td></tr>
+<tr><td></td><td>Tongji NCA / Tongji NMC–NCA</td><td>3 / 3</td><td>3 / 0 / 0, 3 / 0 / 0</td></tr>
+<tr><td></td><td>CALCE CS2 / CALCE CX2</td><td>1 / 1</td><td>1 / 0 / 0, 1 / 0 / 0</td></tr>
+<tr><td></td><td>UMich 2.36 A h baseline formation / XJTU NMC 2C</td><td>1 / 1</td><td>1 / 0 / 0, 1 / 0 / 0</td></tr>
+<tr class="tot"><td></td><td>Current, total</td><td>5050</td><td>4782 / 223 / 45 (94.7 / 4.4 / 0.9%)</td></tr>
+<tr><td></td><td>Current, excluding MATR</td><td>2839</td><td>2827 / 12 / 0 (99.6 / 0.4 / 0%)</td></tr>
+</tbody>
+</table></div>
+<p class="fn">Inside = 5th–95th percentile of the predictive distribution; edge = 1st–5th or 95th–99th percentile; outside = below the 1st or above the 99th percentile. If the predictive distribution matches the observations, the expected shares are 90 / 8 / 2%.</p>
+
+<h3 class="sub">(c) Position of the real temperature and current responses in the prior predictive distribution</h3>
+<p class="cap">For the 30 pairs that differ only in temperature and the 5050 pairs that differ only in current, the percentile of the prior predictive distribution at which the real difference in log lifetime lies (PIT). The real responses lie evenly on both sides of the predictive centre and, even within one chemistry, fall on either side of the typical value depending on the design.</p>
+<div class="scroll"><table class="t">
+<thead>
+<tr><th>Pairs</th><th>Number of pairs</th><th>Mean PIT</th><th>Median</th><th>PIT &lt; 0.1</th><th>PIT &gt; 0.9</th><th>Inside / edge / outside</th></tr>
+</thead>
+<tbody>
+<tr class="tot"><td>Temperature, all</td><td>30</td><td>0.50</td><td>0.46</td><td>3% (1 pair)</td><td>7% (2 pairs)</td><td>30 / 0 / 0</td></tr>
+<tr><td>Current, excluding HUST, MATR and CALCE</td><td>212</td><td>0.52</td><td>0.53</td><td>10%</td><td>6%</td><td>201 / 11 / 0</td></tr>
+<tr><td>Current, HUST LFP</td><td>2625</td><td>0.47</td><td>0.47</td><td>1%</td><td>1%</td><td>2624 / 1 / 0</td></tr>
+<tr><td>Current, MATR LFP and CALCE LCO</td><td>2213</td><td>0.53</td><td>0.53</td><td>13%</td><td>15%</td><td>1957 / 211 / 45</td></tr>
+</tbody>
+</table></div>
+<p class="fn">PIT (probability integral transform) = share of predicted values below the real value. Pairs are oriented from lower to higher temperature (or from the milder to the harsher condition); a PIT below 0.5 means that the real lifetime loss on the hotter side is larger than the predictive centre. If the predictive distribution matches the observations, the mean PIT is 0.5, and 10% of pairs fall below 0.1 and 10% above 0.9.</p>
+<p class="fn">Temperature response by design (mean PIT): SNL LFP 0.25 (4 pairs), UMich 5 A h 0.36 (12 pairs), SNL NCA 0.53 (5 pairs), SNL NMC 0.71 (1 pair), Tongji NMC 0.75 (3 pairs), UMich 2.36 A h 0.76–0.77 (2 pairs), Tongji NCA 0.87 (3 pairs).</p>

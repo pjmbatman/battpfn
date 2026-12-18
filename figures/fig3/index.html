@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<!-- Fig. 3 Model architecture. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. 3 Model architecture.</title>
+<style>
+ body{margin:0;padding:16px;background:#fff;font-family:"Liberation Sans",Arial,sans-serif}
+ #wrap{position:relative;width:171mm}
+ #fig svg{width:171mm;height:auto;display:block}
+ #check{font:11px monospace;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="wrap"><div id="fig"></div></div><pre id="check"></pre>
+<script type="module">
+import * as THREE from "../common/vendor/three.module.min.js";
+
+const W = 171, H = 110.0;
+const PT = 0.3528;
+const LW = { axis: 0.5*PT, thin: 0.75*PT, data: 0.95*PT };
+const FONT = '"Liberation Sans", Arial, sans-serif';
+
+const C = {
+  pfn: '#1F5EAD',
+  pfnSoft: '#a2c4ec',
+  teal: '#1a8a6e',
+  tealSlab: '#8fdcc6',
+  tealPad: '#d5f2e9',
+  violet: '#6a4bb5',
+  violetSlab: '#cbbaf2',
+  violetPad: '#e7dff9',
+  slateSlab: '#e5eaf1',
+  chip: '#eef2f7',
+  ink: '#1a1a1a',
+  rail: '#33383d',
+  stat: '#30363d',
+  early: '#c6ccd4',
+  soh: '#8fb6e6',
+  white: '#ffffff',
+  ctx: '#8a929c',
+  age: '#a8682f',
+  padEmb: '#f1f4f8',
+  padFeat: '#eef3fa',
+};
+
+const DATA = await fetch('data.json').then(r => r.json());
+
+let defs = '', out = '', under = '', imgs = '';
+const OBST = [];
+const obst = (id, x0, y0, x1, y1) => OBST.push({id, x0, y0, x1, y1});
+const f = v => (+v).toFixed(3).replace(/\.?0+$/,'');
+
+function rich(s, size){
+  let o = '';
+  const re = /(\$[^$]+\$|~[^~]+~|\^[^^]+\^|\*[^*]+\*)/g;
+  let pend = 0;
+  const seg = (txt, attrs='') => {
+    const dy = pend ? ` dy="${f(pend)}"` : '';
+    pend = 0;
+    return `<tspan${dy}${attrs}>${txt}</tspan>`;
+  };
+  for(const p of s.split(re)){
+    if(!p) continue;
+    const inner = p.slice(1, -1);
+    if(p[0] === '$') o += seg(inner, ' font-style="italic"');
+    else if(p[0] === '~'){
+      const sz = Math.max(7, size*0.78), d = size*0.24*PT;
+      pend += d;
+      o += seg(rich(inner, sz), ` font-size="${f(sz*PT)}"`);
+      pend -= d;
+    } else if(p[0] === '^'){
+      const sz = Math.max(7, size*0.78), d = -size*0.33*PT;
+      pend += d;
+      o += seg(rich(inner, sz), ` font-size="${f(sz*PT)}"`);
+      pend -= d;
+    } else if(p[0] === '*') o += seg(inner, ' font-weight="bold"');
+    else o += seg(p);
+  }
+  return o;
+}
+
+function T(x, y, s, {size=7, anchor='start', rot=0, cls=''}={}){
+  const tr = rot ? ` transform="rotate(${rot} ${f(x)} ${f(y)})"` : '';
+  return `<text${cls ? ` class="${cls}"` : ''} x="${f(x)}" y="${f(y)}" font-size="${f(size*PT)}" text-anchor="${anchor}" fill="#000"${tr}>${rich(s, size)}</text>`;
+}
+function TM(x, y, lines, {size=7, anchor='start', lh=2.65, cls=''}={}){
+  return `<text${cls ? ` class="${cls}"` : ''} x="${f(x)}" y="${f(y)}" font-size="${f(size*PT)}" text-anchor="${anchor}" fill="#000">` +
+    lines.map((l, i) => `<tspan x="${f(x)}"${i ? ` dy="${f(lh)}"` : ''}>${rich(l, size)}</tspan>`).join('') + `</text>`;
+}
+
+const PANEL = (x, y, L, t) =>
+  `<text x="${f(x)}" y="${f(y)}" font-size="${f(9*PT)}" fill="#000"><tspan font-weight="bold">${L}</tspan><tspan dx="${f(1.6)}" font-size="${f(8*PT)}" font-weight="bold">${t}</tspan></text>`;
+
+const head = c => `<path d="M0,0 L7,3 L0,6 L1.6,3 Z" fill="${c}"/>`;
+const mk = {};
+function mkId(col, s=1){
+  const k = col + '_' + s;
+  if(!mk[k]){
+    mk[k] = 'am' + Object.keys(mk).length;
+    defs += `<marker id="${mk[k]}" viewBox="0 0 7 6" refX="5.8" refY="3" markerWidth="${f(2.0*s)}" markerHeight="${f(1.7*s)}" orient="auto" markerUnits="userSpaceOnUse">${head(col)}</marker>`;
+  }
+  return mk[k];
+}
+function arrow(d, {col=C.rail, w=0.75*PT, dash='', s=0.95, cls='arr'}={}){
+  return `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ''} marker-end="url(#${mkId(col, s)})"/>`;
+}
+const line = (d, {col=C.rail, w=0.75*PT, dash='', cls='arr'}={}) =>
+  `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+const dot = (x, y, r=0.38, col=C.rail) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}"/>`;
+const axis = (x0, y0, x1, y1, col='#000') =>
+  `<path d="M${f(x0)},${f(y0)}V${f(y1)}H${f(x1)}" fill="none" stroke="${col}" stroke-width="${f(LW.axis)}"/>`;
+function lin(d0, d1, r0, r1){ return v => r0 + (v - d0) / (d1 - d0) * (r1 - r0); }
+function path(xs, ys, sx, sy){ return xs.map((x, i) => `${i ? 'L' : 'M'}${f(sx(x))},${f(sy(ys[i]))}`).join(''); }
+
+const DPI = 600, EL = 40*Math.PI/180, sE = Math.sin(EL), cE = Math.cos(EL);
+const zFor = (yS, Y) => (yS + Y*cE) / sE;
+const PXW = Math.round(W/25.4*DPI), PXH = Math.round(H/25.4*DPI);
+const canvas = document.createElement("canvas"); canvas.width = PXW; canvas.height = PXH;
+const rnd = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, preserveDrawingBuffer:true});
+rnd.setPixelRatio(1); rnd.setSize(PXW, PXH, false);
+rnd.outputColorSpace = THREE.SRGBColorSpace;
+rnd.toneMapping = THREE.NeutralToneMapping;
+rnd.toneMappingExposure = 1.0;
+rnd.shadowMap.enabled = true;
+rnd.shadowMap.type = THREE.PCFSoftShadowMap;
+rnd.setClearColor(0xffffff, 0);
+
+const S = new THREE.Scene();
+{
+  const es = new THREE.Scene();
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: "varying vec3 p; void main(){p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: "varying vec3 p; void main(){float t=clamp(p.y*0.5+0.5,0.,1.); vec3 c=mix(vec3(0.66,0.68,0.72),vec3(1.0),smoothstep(0.25,0.95,t)); gl_FragColor=vec4(c,1.);}"
+  })));
+  const box = (w, h, pos, I) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color: new THREE.Color(I, I, I), side: THREE.DoubleSide}));
+    m.position.copy(pos); m.lookAt(0, 0, 0); es.add(m);
+  };
+  box(30, 18, new THREE.Vector3(-20, 30, 20), 2.4);
+  box(20, 30, new THREE.Vector3(30, 10, -10), 1.2);
+  S.environment = new THREE.PMREMGenerator(rnd).fromScene(es, 0.04).texture;
+  S.environmentIntensity = 0.55;
+}
+const Zc = (H/2)/sE, TGT = new THREE.Vector3(W/2, 0, Zc);
+const cam = new THREE.OrthographicCamera(-W/2, W/2, H/2, -H/2, 1, 2000);
+cam.position.set(W/2, 600*sE, Zc + 600*cE);
+cam.lookAt(TGT); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+{
+  const key = new THREE.DirectionalLight(0xffffff, 1.55);
+  key.position.set(TGT.x - 60, 260, TGT.z + 170); key.target.position.copy(TGT);
+  key.castShadow = true; key.shadow.mapSize.set(4096, 4096);
+  key.shadow.radius = 14; key.shadow.blurSamples = 32; key.shadow.bias = -0.0003;
+  const s = key.shadow.camera; s.left = -140; s.right = 140; s.top = 140; s.bottom = -140; s.near = 10; s.far = 500;
+  S.add(key, key.target);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+  fill.position.set(TGT.x + 120, 60, TGT.z + 60); fill.target.position.copy(TGT); S.add(fill, fill.target);
+  S.add(new THREE.HemisphereLight(0xffffff, 0xb9c1cc, 0.55));
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.ShadowMaterial({opacity: 0.12}));
+  g.rotation.x = -Math.PI/2; g.position.set(W/2, 0, Zc); g.receiveShadow = true; S.add(g);
+}
+
+const MAT = (hex, o={}) => new THREE.MeshPhysicalMaterial(Object.assign({
+  color: new THREE.Color(hex), roughness: 0.44, metalness: 0, clearcoat: 0.14, clearcoatRoughness: 0.45
+}, o));
+
+const M = {
+  stat: MAT(C.stat, {roughness: 0.48}),
+  early: MAT(C.early, {roughness: 0.48}),
+  soh: MAT(C.soh, {roughness: 0.44}),
+  white: MAT(C.white, {roughness: 0.48, clearcoat: 0.12}),
+  pfn: MAT(C.pfn, {roughness: 0.40, clearcoat: 0.20}),
+  pfnSlab: MAT(C.pfnSoft, {roughness: 0.42, clearcoat: 0.14}),
+  tealSlab: MAT(C.tealSlab, {roughness: 0.42, clearcoat: 0.14}),
+  violetSlab: MAT(C.violetSlab, {roughness: 0.42, clearcoat: 0.14}),
+  slateSlab: MAT(C.slateSlab, {roughness: 0.46, clearcoat: 0.10}),
+  chip: MAT(C.chip, {roughness: 0.44, clearcoat: 0.14}),
+  tray: MAT('#eef1f6', {roughness: 0.58, clearcoat: 0.06}),
+  tealPad: MAT(C.tealPad, {roughness: 0.54, clearcoat: 0.08}),
+  violetPad: MAT(C.violetPad, {roughness: 0.54, clearcoat: 0.08}),
+  maskAllow: MAT('#b8a3ee', {roughness: 0.42, clearcoat: 0.14}),
+  maskBlock: MAT('#edf0f4', {roughness: 0.58, clearcoat: 0.04}),
+  padEmb: MAT(C.padEmb, {roughness: 0.62, clearcoat: 0.05}),
+  padFeat: MAT(C.padFeat, {roughness: 0.62, clearcoat: 0.05}),
+  featBox: MAT('#ffffff', {roughness: 0.56, clearcoat: 0.06}),
+  statCard: MAT('#f4f6f9', {roughness: 0.56, clearcoat: 0.06}),
+};
+
+function rbox(w, h, d, r){
+  r = Math.min(r, w/2 - 1e-3, d/2 - 1e-3);
+  const s = new THREE.Shape(), x = -w/2 + r, y = -d/2 + r, Wd = w - 2*r, Dd = d - 2*r;
+  s.moveTo(x, y - r); s.lineTo(x + Wd, y - r); s.quadraticCurveTo(x + Wd + r, y - r, x + Wd + r, y);
+  s.lineTo(x + Wd + r, y + Dd); s.quadraticCurveTo(x + Wd + r, y + Dd + r, x + Wd, y + Dd + r);
+  s.lineTo(x, y + Dd + r); s.quadraticCurveTo(x - r, y + Dd + r, x - r, y + Dd);
+  s.lineTo(x - r, y); s.quadraticCurveTo(x - r, y - r, x, y - r);
+  const bev = Math.min(r*0.7, h*0.42);
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: Math.max(1e-3, h - 2*bev), bevelEnabled: true,
+    bevelThickness: bev, bevelSize: bev*0.85, bevelSegments: 5, curveSegments: 10
+  });
+  g.rotateX(-Math.PI/2); g.translate(0, -(h - 2*bev)/2, 0); g.computeVertexNormals();
+  return g;
+}
+
+function addMesh(geo, mat, x, y, z, shadow=true){
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  S.add(m);
+  return m;
+}
+
+function slab3D(x0, y0, x1, y1, h, mat, {r=1.35, Y0=0, id=null, reg=true}={}){
+  const Dz = (y1 - y0) / sE;
+  const zf = zFor(y1, Y0 + h);
+  addMesh(rbox(x1 - x0, h, Dz, r), mat, (x0 + x1)/2, Y0 + h/2, zf - Dz/2);
+  const yBot = y1 + h*cE;
+  if(reg && id) obst(id, x0, y0, x1, yBot);
+  return {x0, y0, x1, y1, yBot, cx:(x0+x1)/2, cy:(y0+y1)/2, topY: Y0 + h};
+}
+
+function tile3D(x0, y0, x1, y1, mat, {h=0.95, r=0.42, Y0=0, unknown=false}={}){
+  if(unknown){
+    const pad = 0.20, hr = 0.34;
+    const DzR = (y1 - y0 + 2*pad) / sE;
+    const zfR = zFor(y1 + pad, Y0 + hr);
+    addMesh(rbox(x1 - x0 + 2*pad, hr, DzR, r + 0.14), M.pfn, (x0 + x1)/2, Y0 + hr/2, zfR - DzR/2);
+    const Dz = (y1 - y0) / sE;
+    const zf = zFor(y1, Y0 + hr + h*0.85);
+    addMesh(rbox(x1 - x0, h*0.85, Dz, r), M.white, (x0 + x1)/2, Y0 + hr + h*0.425, zf - Dz/2);
+    return;
+  }
+  const Dz = (y1 - y0) / sE;
+  const zf = zFor(y1, Y0 + h);
+  addMesh(rbox(x1 - x0, h, Dz, r), mat, (x0 + x1)/2, Y0 + h/2, zf - Dz/2);
+}
+
+const SPH = new THREE.SphereGeometry(1, 64, 40);
+function plusSphere(cx, cy, r=1.18, id='plus', Y0=0){
+  const m = addMesh(SPH, M.chip, cx, Y0 + r, zFor(cy, Y0 + r));
+  m.scale.setScalar(r);
+  obst(id, cx - r*0.95, cy - r*0.95, cx + r*0.95, cy + r*0.95);
+  const d = r * 0.52;
+  out += `<path d="M${f(cx - d)},${f(cy)}H${f(cx + d)}M${f(cx)},${f(cy - d)}V${f(cy + d)}" stroke="#000" stroke-width="0.25" stroke-linecap="round"/>`;
+  return {cx, cy, r};
+}
+
+const CX = 77.6;
+const SH = 13.0;
+out += PANEL(CX - 17.2, 4.3, 'c', 'BattPFN architecture');
+
+{
+  const px0 = CX - 11.6, px1 = CX + 11.6, py0 = 10.6, py1 = 17.2;
+  out += T(CX, 8.8, '$q$($T$~$s$~ | $D$)', {anchor: 'middle', size: 8});
+  out += axis(px0, py0, px1, py1);
+  const nb = 26, bw = (px1 - px0 - 1.2) / nb;
+  const mu = 12.5, sig = 4.0;
+  for(let i = 0; i < nb; i++){
+    const z = (i - mu) / sig;
+    const hVal = Math.exp(-0.5*z*z) * (1 + 0.14*Math.sin(i*0.9)) * 0.88 + 0.04;
+    const bh = hVal * (py1 - py0 - 0.6);
+    const bx = px0 + 0.6 + i*bw;
+    out += `<rect x="${f(bx)}" y="${f(py1 - bh)}" width="${f(bw*0.76)}" height="${f(bh)}" fill="${C.pfn}" fill-opacity="0.82"/>`;
+  }
+  const mx = px0 + 0.6 + (mu + 0.35)*bw;
+  out += `<path d="M${f(mx)},${f(py0 + 0.2)}V${f(py1)}" stroke="#000" stroke-width="0.24" stroke-dasharray="0.7 0.5"/>`;
+  obst('outBar', px0, py0, px1, py1);
+}
+
+const HEAD = slab3D(CX - 16.8, 20.2, CX + 16.8, 25.4, 1.50, M.pfnSlab, {r: 1.30, id: 'head'});
+out += T(CX, HEAD.cy + 0.9, '*Predictive distribution head*', {anchor: 'middle', size: 7, cls: 'on'});
+out += arrow(`M${f(CX)},${f(HEAD.y0 - 0.3)} V${f(17.6)}`);
+
+const XRES = CX - SH - 2.4;
+const SUBS = [
+  { id: 'ffn',    yPlus: 29.8, ySlab0: 32.8, ySlab1: 37.0, yLN0: 39.4, yLN1: 42.2, yBr: 44.2,
+    mat: M.slateSlab, label: '*Feed-forward*' },
+  { id: 'across', yPlus: 46.8, ySlab0: 49.8, ySlab1: 54.0, yLN0: 56.4, yLN1: 59.2, yBr: 61.2,
+    mat: M.violetSlab, label: '*Across-cell MHSA*' },
+  { id: 'within', yPlus: 63.8, ySlab0: 66.8, ySlab1: 71.0, yLN0: 73.4, yLN1: 76.2, yBr: 78.2,
+    mat: M.tealSlab, label: '*Within-cell MHSA*' },
+];
+
+SUBS.forEach(s => {
+  const pl = plusSphere(CX, s.yPlus, 1.18, 'pl_' + s.id);
+  const sl = slab3D(CX - SH, s.ySlab0, CX + SH, s.ySlab1, 1.38, s.mat, {r: 1.22, id: 'sl_' + s.id});
+  out += T(CX, sl.cy + 0.88, s.label, {anchor: 'middle', size: 7, cls: 'on'});
+  const ln = slab3D(CX - 3.0, s.yLN0, CX + 3.0, s.yLN1, 0.88, M.chip, {r: 0.76, id: 'ln_' + s.id});
+  out += T(CX, ln.cy + 0.74, 'LN', {anchor: 'middle', size: 7, cls: 'on'});
+
+  out += arrow(`M${f(CX)},${f(s.yBr)} V${f(ln.yBot + 0.22)}`, {s: 0.75});
+  out += arrow(`M${f(CX)},${f(ln.y0 - 0.15)} V${f(sl.yBot + 0.22)}`, {s: 0.75});
+  out += arrow(`M${f(CX)},${f(sl.y0 - 0.2)} V${f(pl.cy + pl.r + 0.28)}`, {s: 0.75});
+
+  out += dot(CX, s.yBr, 0.36);
+  out += arrow(`M${f(CX)},${f(s.yBr)} H${f(XRES)} V${f(pl.cy)} H${f(pl.cx - pl.r - 0.35)}`, {s: 0.80});
+});
+
+out += line(`M${f(CX)},${f(SUBS[1].yPlus - 1.18 - 0.1)} V${f(SUBS[0].yBr)}`);
+out += line(`M${f(CX)},${f(SUBS[2].yPlus - 1.18 - 0.1)} V${f(SUBS[1].yBr)}`);
+out += arrow(`M${f(CX)},${f(SUBS[0].yPlus - 1.18 - 0.15)} V${f(HEAD.yBot + 0.28)}`);
+
+{
+  const bx = CX + SH + 1.6, yt = 28.6, yb = 78.2;
+  out += line(`M${f(bx - 1.4)},${f(yt)} H${f(bx)} V${f(yb)} H${f(bx - 1.4)}`, {col: '#000', w: 0.30, cls: 'brk'});
+  out += T(bx + 1.3, (yt + yb)/2 + 1.0, '*×8*', {size: 8.2});
+}
+
+const EMB = slab3D(CX - SH, 81.2, CX + SH, 86.2, 1.45, M.slateSlab, {r: 1.28, id: 'emb'});
+out += T(CX, EMB.cy + 0.88, '*Embedding*', {anchor: 'middle', size: 7, cls: 'on'});
+out += line(`M${f(CX)},${f(EMB.y0 - 0.15)} V${f(SUBS[2].yBr)}`);
+
+{
+  const tx0 = CX - SH, tx1 = CX + SH, ty0 = 91.2, ty1 = 100.2;
+  const tray = slab3D(tx0, ty0, tx1, ty1, 0.72, M.tray, {r: 1.1, id: 'miniTab'});
+  const Y0 = tray.topY;
+  const cols = [
+    {g:0, m:M.stat},
+    {g:1, m:M.early}, {g:1, m:M.early}, {g:1, m:M.early},
+    {g:2, m:M.soh},   {g:2, m:M.soh},   {g:2, m:M.soh},   {g:2, m:M.soh}
+  ];
+  const tw = 2.30, gap = 0.44, ggap = 1.20;
+  const xs = []; let x = 0;
+  cols.forEach((c, i) => {
+    if(i > 0 && c.g !== cols[i-1].g) x += ggap - gap;
+    xs.push(x);
+    x += tw + gap;
+  });
+  const totalW = x - gap;
+  const xStart = CX - totalW / 2;
+  const rowYs = [ty0 + 0.90, ty0 + 3.15, ty0 + 5.70];
+  const th = 1.72;
+  rowYs.forEach((ry, r) => {
+    cols.forEach((c, j) => {
+      const unk = (r === 2 && j >= 6);
+      tile3D(xStart + xs[j], ry, xStart + xs[j] + tw, ry + th, c.m, {h: 0.70, r: 0.30, Y0, unknown: unk});
+    });
+  });
+  out += arrow(`M${f(CX)},${f(ty0 - 0.3)} V${f(EMB.yBot + 0.28)}`);
+  out += T(CX, 104.6, 'cells × 25 tokens', {anchor: 'middle', size: 7});
+}
+
+defs += `<linearGradient id="zwL" x1="1" y1="0.5" x2="0" y2="0.5"><stop offset="0" stop-color="#c3ccdb" stop-opacity="0.34"/><stop offset="1" stop-color="#c3ccdb" stop-opacity="0.06"/></linearGradient>`;
+defs += `<linearGradient id="zwLV" x1="1" y1="0.5" x2="0" y2="0.5"><stop offset="0" stop-color="#cbbaf2" stop-opacity="0.36"/><stop offset="1" stop-color="#cbbaf2" stop-opacity="0.06"/></linearGradient>`;
+defs += `<linearGradient id="zwLT" x1="1" y1="0.5" x2="0" y2="0.5"><stop offset="0" stop-color="#8fdcc6" stop-opacity="0.36"/><stop offset="1" stop-color="#8fdcc6" stop-opacity="0.06"/></linearGradient>`;
+defs += `<linearGradient id="zwR" x1="0" y1="0.5" x2="1" y2="0.5"><stop offset="0" stop-color="#b4cae6" stop-opacity="0.38"/><stop offset="1" stop-color="#b4cae6" stop-opacity="0.03"/></linearGradient>`;
+
+{
+  const LXE = 57.0, SL = CX - SH, RXW = 100.6, a = (SL - LXE)/10.5, xm = t => f(LXE + t*a);
+  under += `<path d="M${f(SL)},49.8 C${xm(5.8)},45.0 ${xm(3.3)},11.0 ${f(LXE)},9.2 L${f(LXE)},37.8 C${xm(3.6)},40.5 ${xm(6.2)},53.5 ${f(SL)},54.8 Z" fill="url(#zwLV)"/>`;
+  under += `<path d="M${f(SL)},66.8 C${xm(6.0)},64.0 ${xm(3.6)},43.0 ${f(LXE)},41.6 L${f(LXE)},62.8 C${xm(3.8)},63.5 ${xm(6.2)},71.0 ${f(SL)},71.8 Z" fill="url(#zwLT)"/>`;
+  under += `<path d="M${f(SL)},81.2 C${xm(6.0)},78.0 ${xm(3.4)},71.0 ${f(LXE)},70.2 L${f(LXE)},107.2 C${xm(3.6)},106.5 ${xm(6.2)},88.2 ${f(SL)},87.0 Z" fill="url(#zwL)"/>`;
+  const HR = CX + 16.8, b = (RXW + 1.0 - HR)/12.4, xr = t => f(HR + t*b);
+  under += `<path d="M${f(HR)},20.2 C${xr(4.4)},17.2 ${xr(7.6)},9.0 ${f(RXW + 1.0)},8.0 L${f(RXW + 1.0)},40.5 C${xr(7.0)},35.5 ${xr(3.8)},26.8 ${f(HR)},26.6 Z" fill="url(#zwR)"/>`;
+  const TR = CX + SH + 0.6, c = (RXW - TR)/13.8, xt = t => f(TR + t*c);
+  under += `<path d="M${f(TR)},91.2 C${xt(5.7)},88.0 ${xt(9.7)},51.0 ${f(RXW)},48.8 L${f(RXW)},84.0 C${xt(9.2)},86.0 ${xt(5.2)},99.0 ${f(TR)},100.4 Z" fill="url(#zwL)"/>`;
+}
+
+out += PANEL(1.2, 4.3, 'a', 'Attention');
+
+{
+  out += T(1.8, 9.6, '*Across-cell*  (ref → $q$, same level)', {size: 7});
+
+  const gx0 = 7.4, gy0 = 14.8;
+  const cols = [
+    {g:0, m:M.stat},
+    {g:1, m:M.early}, {g:1, m:M.early},
+    {g:2, m:M.soh},   {g:2, m:M.soh},   {g:2, m:M.soh}
+  ];
+  const tw = 2.75, th = 2.60, gap = 0.56, ggap = 2.4;
+  const xs = []; let xx = gx0;
+  cols.forEach((c, i) => {
+    if(i > 0 && c.g !== cols[i-1].g) xx += ggap - gap;
+    xs.push(xx);
+    xx += tw + gap;
+  });
+  const gridX1 = xx - gap;
+  const rowYs = [gy0, gy0 + 3.8, gy0 + 7.6, gy0 + 13.0];
+  const gridY1 = rowYs[3] + th;
+
+  const yHdr = 12.6;
+  out += T(xs[0] + tw/2, yHdr, 'stat.', {anchor: 'middle', size: 7});
+  out += T((xs[1] + xs[2] + tw)/2, yHdr, 'early', {anchor: 'middle', size: 7});
+  out += T((xs[3] + xs[5] + tw)/2, yHdr, 'SOH levels', {anchor: 'middle', size: 7});
+
+  const padM = 0.65, hiCol = 5;
+  const aPad = slab3D(xs[hiCol] - padM, rowYs[0] - padM, xs[hiCol] + tw + padM, gridY1 + padM, 0.45, M.violetPad, {r: 0.95, Y0: 0, reg: false});
+
+  rowYs.forEach((ry, r) => {
+    cols.forEach((c, j) => {
+      const unk = (r === 3 && j >= 4);
+      const base = (j === hiCol) ? aPad.topY : 0;
+      tile3D(xs[j], ry, xs[j] + tw, ry + th, c.m, {h: 0.85, r: 0.36, Y0: base, unknown: unk});
+    });
+  });
+  obst('acrossGrid', xs[0] - padM, rowYs[0] - padM, gridX1 + padM, gridY1 + padM + 0.3);
+  out += `<rect x="${f(xs[hiCol] - padM)}" y="${f(rowYs[0] - padM)}" width="${f(tw + 2*padM)}" height="${f(gridY1 - rowYs[0] + 2*padM)}" rx="1.05" fill="none" stroke="${C.violet}" stroke-width="0.40"/>`;
+
+  const axR = xs[hiCol] + tw + padM + 0.35;
+  const qyC = rowYs[3] + th/2;
+  [0, 1, 2].forEach((r, idx) => {
+    const sy = rowYs[r] + th/2;
+    const span = qyC - sy;
+    const bulge = 1.6 + span * 0.42;
+    const ty = qyC - 0.55 + idx * 0.42;
+    out += arrow(`M${f(axR)},${f(sy)} Q${f(axR + bulge)},${f((sy + ty)/2)} ${f(axR + 0.15)},${f(ty)}`, {col: C.violet, w: 0.30, s: 0.70});
+  });
+
+  const lx = gx0 - 1.3;
+  ['1', '2', '3', '$q$'].forEach((lab, r) => {
+    out += T(lx, rowYs[r] + th/2 + 0.82, lab, {anchor: 'end', size: 7});
+  });
+  out += line(`M${f(4.2)},${f(rowYs[0] + 0.4)} H${f(3.5)} V${f(rowYs[2] + th - 0.4)} H${f(4.2)}`, {col: '#000', w: 0.24, cls: 'brk'});
+  out += T(2.4, (rowYs[0] + rowYs[2] + th)/2, 'ref', {anchor: 'middle', rot: -90, size: 7});
+
+  out += T(xs[hiCol] + tw/2, gridY1 + padM + 3.2, 'ref → $q$', {anchor: 'middle', size: 7});
+
+  const mx0 = 41.0, my0 = 16.4;
+  const cw = 2.75, mgap = 0.46, n = 4;
+  const mW = n*cw + (n - 1)*mgap;
+  const labs = ['1', '2', '3', '$q$'];
+  out += T(mx0 + mW/2, 11.6, 'query mask', {anchor: 'middle', size: 7});
+
+  labs.forEach((l, i) => {
+    const cx = mx0 + i*(cw + mgap) + cw/2;
+    const cy = my0 + i*(cw + mgap) + cw/2;
+    out += T(cx, my0 - 1.1, l, {anchor: 'middle', size: 7});
+    out += T(mx0 - 1.0, cy + 0.78, l, {anchor: 'end', size: 7});
+  });
+
+  for(let r = 0; r < 4; r++){
+    for(let c = 0; c < 4; c++){
+      const allowed = !(r < 3 && c === 3);
+      const x = mx0 + c*(cw + mgap), y = my0 + r*(cw + mgap);
+      tile3D(x, y, x + cw, y + cw, allowed ? M.maskAllow : M.maskBlock, {h: allowed ? 0.84 : 0.20, r: 0.36});
+      if(!allowed){
+        const xm = x + cw/2, ym = y + cw/2, d = 0.52;
+        out += `<path d="M${f(xm-d)},${f(ym-d)}L${f(xm+d)},${f(ym+d)}M${f(xm+d)},${f(ym-d)}L${f(xm-d)},${f(ym+d)}" stroke="#5c646e" stroke-width="0.22" stroke-linecap="round"/>`;
+      }
+    }
+  }
+  obst('maskMat', mx0, my0, mx0 + mW, my0 + mW + 0.6);
+
+  const ky1 = my0 + mW + 2.3, ky2 = ky1 + 3.1, kw = 1.95;
+  tile3D(mx0 + 0.2, ky1, mx0 + 0.2 + kw, ky1 + kw, M.maskAllow, {h: 0.68, r: 0.30});
+  obst('mk1', mx0 + 0.2, ky1, mx0 + 0.2 + kw, ky1 + kw + 0.4);
+  out += T(mx0 + 0.2 + kw + 1.0, ky1 + kw/2 + 0.7, 'attend', {size: 7});
+
+  tile3D(mx0 + 0.2, ky2, mx0 + 0.2 + kw, ky2 + kw, M.maskBlock, {h: 0.18, r: 0.30});
+  { const xm = mx0 + 0.2 + kw/2, ym = ky2 + kw/2, d = 0.40;
+    out += `<path d="M${f(xm-d)},${f(ym-d)}L${f(xm+d)},${f(ym+d)}M${f(xm+d)},${f(ym-d)}L${f(xm-d)},${f(ym+d)}" stroke="#5c646e" stroke-width="0.20" stroke-linecap="round"/>`; }
+  obst('mk2', mx0 + 0.2, ky2, mx0 + 0.2 + kw, ky2 + kw + 0.25);
+  out += T(mx0 + 0.2 + kw + 1.0, ky2 + kw/2 + 0.7, 'masked', {size: 7});
+}
+
+out += `<path d="M1.8,39.4 H55.6" stroke="#d8dee6" stroke-width="0.24"/>`;
+
+{
+  out += T(1.8, 43.4, '*Within-cell*  (all tokens of one cell)', {size: 7});
+
+  const ry = 51.8, th = 3.3, padM = 0.85;
+  const cols = [
+    {g:0, m:M.stat},
+    {g:1, m:M.early}, {g:1, m:M.early}, {g:1, m:M.early}, {g:1, m:M.early},
+    {g:2, m:M.soh},   {g:2, m:M.soh},   {g:2, m:M.soh},   {g:2, m:M.soh}, {g:2, m:M.soh}
+  ];
+  const tw = 3.45, gap = 0.58, ggap = 1.85;
+  const xs = []; let xx = 7.4;
+  cols.forEach((c, i) => {
+    if(i > 0 && c.g !== cols[i-1].g) xx += ggap - gap;
+    xs.push(xx);
+    xx += tw + gap;
+  });
+  const xEnd = xx - gap;
+
+  const wPad = slab3D(xs[0] - padM, ry - padM, xEnd + padM, ry + th + padM, 0.45, M.tealPad, {r: 1.05, Y0: 0, reg: false});
+  cols.forEach((c, j) => {
+    const unk = (j >= 8);
+    tile3D(xs[j], ry, xs[j] + tw, ry + th, c.m, {h: 0.90, r: 0.38, Y0: wPad.topY, unknown: unk});
+  });
+  obst('withinRow', xs[0] - padM, ry - padM, xEnd + padM, ry + th + padM + 0.4);
+  out += `<rect x="${f(xs[0] - padM)}" y="${f(ry - padM)}" width="${f(xEnd - xs[0] + 2*padM)}" height="${f(th + 2*padM)}" rx="1.15" fill="none" stroke="${C.teal}" stroke-width="0.40"/>`;
+  out += T(xs[0] - 2.0, ry + th/2 + 0.85, '$q$', {anchor: 'end', size: 7});
+
+  const qx = xs[8] + tw/2, yTop = ry - padM - 0.35;
+  [0, 2, 4, 6].forEach(j => {
+    const tx = xs[j] + tw/2, span = Math.abs(qx - tx);
+    const hArc = Math.min(4.6, 1.6 + span * 0.09);
+    out += arrow(`M${f(tx)},${f(yTop)} Q${f((tx + qx)/2)},${f(yTop - hArc)} ${f(qx - 0.4)},${f(yTop)}`, {col: C.teal, w: 0.30, s: 0.70});
+  });
+
+  const yLb = ry + th + padM + 3.4;
+  out += T(xs[0] + tw/2, yLb, 'static', {anchor: 'middle', size: 7});
+  out += T((xs[1] + xs[4] + tw)/2, yLb, 'early cycles', {anchor: 'middle', size: 7});
+  out += T((xs[5] + xs[9] + tw)/2, yLb, 'SOH levels', {anchor: 'middle', size: 7});
+}
+
+out += PANEL(1.2, 67.2, 'b', 'Token embedding');
+
+{
+  const BX0 = 1.6, BX1 = 57.0, BY0 = 70.0, BY1 = 107.4, BSH = 0.75;
+  slab3D(BX0, BY0, BX1, BY1, BSH, M.padEmb, {r: 1.5, Y0: 0, reg: false});
+
+  const tx0 = 3.4, tw = 3.2, th = 4.0;
+  {
+    const y = 74.6;
+    tile3D(tx0, y, tx0 + tw, y + th, M.stat, {h: 0.85, r: 0.36, Y0: BSH});
+    obst('et0', tx0, y, tx0 + tw, y + th + 0.5);
+    out += T(tx0 + tw + 1.5, y + 1.5, '*static*', {size: 7, cls: 'on'});
+    out += T(tx0 + tw + 1.5, y + 4.3, 'protocol, BOL', {size: 7, cls: 'on'});
+  }
+  {
+    const y = 86.4;
+    tile3D(tx0, y, tx0 + tw, y + th, M.early, {h: 0.85, r: 0.36, Y0: BSH});
+    obst('et1', tx0, y, tx0 + tw, y + th + 0.5);
+    out += T(tx0 + tw + 1.5, y + 1.5, '*early cycles*', {size: 7, cls: 'on'});
+    out += T(tx0 + tw + 1.5, y + 4.3, '20, 40, 80, $h$ EFC', {size: 7, cls: 'on'});
+  }
+  {
+    const y = 98.2;
+    tile3D(tx0, y, tx0 + tw, y + th, M.soh, {h: 0.85, r: 0.36, Y0: BSH});
+    obst('et2', tx0, y, tx0 + tw, y + th + 0.5);
+    out += T(tx0 + tw + 1.5, y + 1.5, '*SOH levels*', {size: 7, cls: 'on'});
+    out += T(tx0 + tw + 1.5, y + 4.3, '$T$~$s$~ + 32 feat.', {size: 7, cls: 'on'});
+  }
+
+  const brkX = 28.0, MX0 = 30.4;
+  out += line(`M${f(brkX - 1.1)},75.8 H${f(brkX)} V101.6 H${f(brkX - 1.1)}`, {col: '#555d66', w: 0.24, cls: 'brk'});
+  out += arrow(`M${f(brkX)},81.2 H${f(MX0 - 0.6)}`, {s: 0.82});
+
+  const MLP = slab3D(MX0, 77.6, MX0 + 13.0, 83.6, 1.30, M.slateSlab, {r: 1.05, Y0: BSH, id: 'embMlp'});
+  out += TM(MLP.cx, MLP.cy - 0.15, ['*MLP*', 'lift to $d$-dim'], {anchor: 'middle', size: 7, lh: 2.75, cls: 'on'});
+
+  const PLX = MX0 + 16.8, PLY = 80.6;
+  const plEmb = plusSphere(PLX, PLY, 1.25, 'embPlus', BSH);
+  out += arrow(`M${f(MLP.x1 + 0.35)},${f(PLY)} H${f(PLX - plEmb.r - 0.35)}`, {s: 0.78});
+
+  {
+    const px0 = MX0 + 0.1, py0 = 92.2, bw = 1.68, bh = 2.65, bg = 0.26;
+    const pCols = [C.stat, C.early, C.early, C.early, C.soh, C.soh, '#b8cfee', '#dde8f8'];
+    const pxEnd = px0 + pCols.length*(bw + bg) - bg;
+    out += TM((px0 + pxEnd)/2, py0 - 1.1 - 2.75, ['*Position*', '(slot 0…24)'], {anchor: 'middle', size: 7, lh: 2.75, cls: 'on'});
+    pCols.forEach((col, i) => {
+      const x = px0 + i*(bw + bg);
+      out += `<rect x="${f(x)}" y="${f(py0)}" width="${f(bw)}" height="${f(bh)}" rx="0.28" fill="${col}" stroke="#6c7580" stroke-width="0.14"/>`;
+    });
+    obst('posBar', px0, py0, pxEnd, py0 + bh);
+    out += arrow(`M${f(pxEnd + 0.55)},${f(py0 + bh/2)} H${f(PLX)} V${f(PLY + plEmb.r + 0.35)}`, {s: 0.78});
+  }
+
+  {
+    const rx0 = MX0 - 0.2, ry0 = 102.0, rw = 7.0, rh = 3.2;
+    const pyMid = 92.2 + 2.65/2;
+    const qx0 = rx0 + rw + 1.2;
+    out += TM((rx0 + qx0 + rw)/2, ry0 - 1.1 - 2.75, ['*Role*', '(ref / query)'], {anchor: 'middle', size: 7, lh: 2.75, cls: 'on'});
+    out += `<rect x="${f(rx0)}" y="${f(ry0)}" width="${f(rw)}" height="${f(rh)}" rx="0.65" fill="#dfe4ea" stroke="#7d8690" stroke-width="0.20"/>`;
+    out += T(rx0 + rw/2, ry0 + 2.25, 'ref', {anchor: 'middle', size: 7, cls: 'on'});
+    out += `<rect x="${f(qx0)}" y="${f(ry0)}" width="${f(rw)}" height="${f(rh)}" rx="0.65" fill="#d3e4f9" stroke="${C.pfn}" stroke-width="0.24"/>`;
+    out += T(qx0 + rw/2, ry0 + 2.25, 'query', {anchor: 'middle', size: 7, cls: 'on'});
+    obst('roleBox', rx0, ry0, qx0 + rw, ry0 + rh);
+    out += line(`M${f(qx0 + rw + 0.55)},${f(ry0 + rh/2)} H${f(PLX)} V${f(pyMid)}`, {cls: 'rail'});
+    out += dot(PLX, pyMid, 0.34);
+  }
+
+  {
+    const vx0 = PLX + 1.25 + 2.6, vy0 = 75.4, vw = 3.4, vh = 14.0;
+    slab3D(vx0, vy0, vx0 + vw, vy0 + vh, 0.95, M.pfnSlab, {r: 0.65, Y0: BSH, id: 'embVec'});
+    for(let k = 1; k < 6; k++){
+      const yy = vy0 + k * (vh / 6);
+      out += `<path d="M${f(vx0 + 0.35)},${f(yy)}H${f(vx0 + vw - 0.35)}" stroke="#fff" stroke-opacity="0.7" stroke-width="0.22"/>`;
+    }
+    out += arrow(`M${f(PLX + plEmb.r + 0.35)},${f(PLY)} H${f(vx0 - 0.4)}`, {s: 0.78});
+    out += TM(vx0 + vw/2, vy0 + vh + 3.4, ['token', 'vector'], {anchor: 'middle', size: 7, lh: 2.75, cls: 'on'});
+  }
+}
+
+const RX0 = 100.6, dR = RX0 - 114.6, RX1 = 170.4;
+out += PANEL(RX0, 4.3, 'd', 'Predictive distribution head');
+
+const QE = DATA.query.efc, QS = DATA.query.soh;
+const sohAt = t => { for(let i = 1; i < QE.length; i++) if(QE[i] >= t){ const w = (t - QE[i-1]) / (QE[i] - QE[i-1]); return QS[i-1] + w*(QS[i] - QS[i-1]); } return QS[QS.length-1]; };
+const crossT = (ts, qs, s) => { for(let i = 1; i < qs.length; i++) if(qs[i] <= s){ const w = (qs[i-1] - s) / (qs[i-1] - qs[i]); return ts[i-1] + w*(ts[i] - ts[i-1]); } return null; };
+
+{
+  const px0 = 135.2 + dR, px1 = 170.0, py0 = 11.0, py1 = 37.0, EMAX = 1300;
+  const X = lin(0, EMAX, px0, px1), Y = lin(0.78, 1.03, py1, py0);
+  const LV = [0.95, 0.90, 0.85, 0.80];
+  const pr = DATA.pred['2'], tp = DATA.t_pred.filter(t => t <= EMAX + 60);
+  const q = k => [DATA.soh_h, ...tp.map((t, i) => pr[k][i])], tt = [DATA.h, ...tp];
+  defs += `<clipPath id="cpD"><rect x="${f(px0)}" y="${f(py0 - 4)}" width="${f(px1 - px0)}" height="${f(py1 - py0 + 4)}"/></clipPath>`;
+  let g = `<g clip-path="url(#cpD)">`;
+  const up = tt.map((t, i) => [t, q('q90')[i]]), lo = tt.map((t, i) => [t, q('q10')[i]]);
+  g += `<path d="${[...up, ...lo.reverse()].map((p, i) => `${i ? 'L' : 'M'}${f(X(p[0]))},${f(Y(Math.max(0.77, p[1])))}`).join('')}Z" fill="${C.pfn}" fill-opacity="0.14"/>`;
+  g += `<path d="${path(tt, q('q50').map(v => Math.max(0.77, v)), X, Y)}" fill="none" stroke="${C.pfn}" stroke-width="0.34"/>`;
+  const fe = [], fs = [], oe = [], os = [];
+  QE.forEach((t, i) => { if(t <= DATA.h){ oe.push(t); os.push(QS[i]); } else if(t <= EMAX){ fe.push(t); fs.push(QS[i]); } });
+  oe.push(DATA.h); os.push(DATA.soh_h); fe.unshift(DATA.h); fs.unshift(DATA.soh_h);
+  g += `<path d="${path(fe, fs, X, Y)}" fill="none" stroke="#6b737c" stroke-width="0.26" stroke-dasharray="0.9 0.6"/>`;
+  g += `<path d="${path(oe, os, X, Y)}" fill="none" stroke="#000" stroke-width="0.46"/>`;
+  LV.forEach(s => {
+    const yy = Y(s);
+    g += `<path d="M${f(px0)},${f(yy)}H${f(px1)}" stroke="#8a96a6" stroke-width="0.16" stroke-dasharray="0.6 0.5"/>`;
+    const t10 = crossT(tt, q('q10'), s), t50 = crossT(tt, q('q50'), s);
+    let t90 = crossT(tt, q('q90'), s); if(t90 === null) t90 = t50 + 1.25*(t50 - t10);
+    const sl = (t50 - t10)/1.2816, sr = (t90 - t50)/1.2816;
+    const ts = [...Array(61)].map((_, k) => t50 - 3*sl + k/60*(3*sl + 3*sr));
+    const dens = t => Math.exp(-0.5*((t - t50)/(t < t50 ? sl : sr))**2);
+    g += `<path d="M${f(X(ts[0]))},${f(yy)}${ts.map(t => `L${f(X(t))},${f(yy - 2.7*dens(t))}`).join('')}L${f(X(ts[60]))},${f(yy)}Z" fill="${C.pfn}" fill-opacity="0.36" stroke="${C.pfn}" stroke-width="0.2"/>`;
+    const tTrue = crossT(QE, QS, s);
+    if(tTrue !== null && tTrue <= EMAX) g += `<circle cx="${f(X(tTrue))}" cy="${f(yy)}" r="0.42" fill="#fff" stroke="#000" stroke-width="0.2"/>`;
+  });
+  g += `</g>`;
+  out += g;
+  out += axis(px0, py0, px1, py1);
+  out += `<path d="M${f(X(DATA.h))},${f(py0)}V${f(py1)}" stroke="#000" stroke-width="0.24" stroke-dasharray="0.8 0.6"/>`;
+  out += T(X(DATA.h), py0 - 0.4, '$h$', {anchor: 'middle', size: 7});
+  out += `<path d="M${f(px0 - 0.7)},${f(Y(1.0))}H${f(px0)}" stroke="#000" stroke-width="${f(LW.axis)}"/>`;
+  out += T(px0 - 1.0, Y(1.0) + 0.75, '1.0', {anchor: 'end', size: 7});
+  [0, 500, 1000].forEach(v => {
+    out += `<path d="M${f(X(v))},${f(py1)}v0.7" stroke="#000" stroke-width="${f(LW.axis)}"/>`;
+    out += T(X(v), py1 + 2.6, String(v), {anchor: 'middle', size: 7});
+  });
+  out += T((px0 + px1)/2 + 6, py1 + 5.6, 'Cycles (EFC)', {anchor: 'middle', size: 7});
+  obst('dPlot', px0, py0, px1, py1);
+
+  const hx0 = 126.4 + dR, hx1 = 129.6 + dR;
+  const head = slab3D(hx0, Y(0.965), hx1, Y(0.785), 0.9, M.pfnSlab, {r: 0.9, id: 'dHead'});
+  out += T((hx0 + hx1)/2 + 0.75, (head.y0 + head.yBot)/2, 'head', {anchor: 'middle', rot: -90, size: 7, cls: 'on'});
+  LV.forEach(s => {
+    const yy = Y(s);
+    tile3D(120.4 + dR, yy - 1.15, 123.2 + dR, yy + 1.15, M.soh, {h: 0.8, r: 0.3, unknown: true});
+    out += T(119.6 + dR, yy + 0.8, s.toFixed(2), {anchor: 'end', size: 7});
+    out += arrow(`M${f(123.7 + dR)},${f(yy)}H${f(hx0 - 0.2)}`, {w: 0.26, s: 0.7});
+    out += arrow(`M${f(hx1 + 0.3)},${f(yy)}H${f(px0 - 0.15)}`, {col: C.pfn, w: 0.3, s: 0.72});
+  });
+  obst('dTok', 120.2 + dR, Y(0.95) - 1.3, 123.4 + dR, Y(0.80) + 1.6);
+  out += T(119.6 + dR, Y(1.0) + 0.75, 'SOH level', {anchor: 'middle', size: 7});
+  const vdots = (x, y) => [-0.7, 0, 0.7].map(d => `<circle cx="${f(x)}" cy="${f(y + d)}" r="0.2" fill="#000"/>`).join('');
+  [0.975, 0.925, 0.875, 0.825].forEach(v => { out += vdots(121.8 + dR, Y(v)); });
+}
+
+out += PANEL(RX0, 47.0, 'e', 'Data structure');
+
+{
+  const px0 = 124.0 + dR, px1 = 170.0, py0 = 53.0, py1 = 65.4, EMAX = 1250;
+  const X = lin(0, EMAX, px0, px1), Y = lin(0.775, 1.012, py1, py0);
+  const hd = DATA.h_demo, shd = sohAt(hd), xh = X(hd);
+  defs += `<clipPath id="cpE"><rect x="${f(px0)}" y="${f(py0 - 1)}" width="${f(px1 - px0)}" height="${f(py1 - py0 + 1)}"/></clipPath>`;
+  out += `<rect x="${f(px0)}" y="${f(py0)}" width="${f(xh - px0)}" height="${f(py1 - py0)}" fill="#30363d" fill-opacity="0.05"/>`;
+  const oe = [], os = [], fe = [], fs = [];
+  QE.forEach((t, i) => { if(t <= hd){ oe.push(t); os.push(QS[i]); } else if(t <= EMAX){ fe.push(t); fs.push(QS[i]); } });
+  oe.push(hd); os.push(shd); fe.unshift(hd); fs.unshift(shd);
+  out += `<g clip-path="url(#cpE)"><path d="${path(oe, os, X, Y)}" fill="none" stroke="#000" stroke-width="0.46"/>` +
+         `<path d="${path(fe, fs, X, Y)}" fill="none" stroke="#454c54" stroke-width="0.34" stroke-dasharray="1.0 0.7"/></g>`;
+  out += axis(px0, py0, px1, py1);
+  out += `<path d="M${f(xh)},${f(py0)}V${f(py1)}" stroke="${C.pfn}" stroke-width="0.28" stroke-dasharray="0.9 0.65"/>`;
+  out += T(xh, py0 - 1.0, '$h$ (now)', {anchor: 'middle', size: 7});
+  [0.8, 0.9, 1.0].forEach(v => {
+    out += `<path d="M${f(px0 - 0.7)},${f(Y(v))}H${f(px0)}" stroke="#000" stroke-width="${f(LW.axis)}"/>`;
+    out += T(px0 - 1.1, Y(v) + 0.75, v.toFixed(1), {anchor: 'end', size: 7});
+  });
+  out += T(117.6 + dR, (py0 + py1)/2, 'SOH', {anchor: 'middle', rot: -90, size: 7});
+  [0, 1000].forEach(v => {
+    out += `<path d="M${f(X(v))},${f(py1)}v0.7" stroke="#000" stroke-width="${f(LW.axis)}"/>`;
+    out += T(X(v), py1 + 2.5, String(v), {anchor: 'middle', size: 7});
+  });
+  out += T((px0 + px1)/2, py1 + 2.5, 'Cycles (EFC)', {anchor: 'middle', size: 7});
+  obst('ePlot', px0, py0, px1, py1);
+
+  [20, 40, 80, hd].forEach(t => { out += `<circle cx="${f(X(t))}" cy="${f(Y(sohAt(t)))}" r="0.46" fill="${C.early}" stroke="#333" stroke-width="0.18"/>`; });
+  const ZI = 3;
+  DATA.levels.forEach((s, i) => {
+    const kn = DATA.Ts[i] <= hd, cx = X(DATA.Ts[i]), cy = Y(s);
+    out += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${i === ZI ? 0.62 : 0.44}" fill="${kn ? C.soh : '#fff'}" stroke="${C.pfn}" stroke-width="${i === ZI ? 0.32 : 0.2}"/>`;
+  });
+
+  const ty0 = 75.4, th = 3.0, wSt = 3.0, wE = 2.1, wL = 1.92, gi = 0.3, gg = 2.0;
+  let tx = 118.0 + dR;
+  const st0 = tx; tile3D(tx, ty0, tx + wSt, ty0 + th, M.stat, {h: 0.9, r: 0.36}); tx += wSt + 4.6;
+  const e0 = tx; for(let i = 0; i < 4; i++){ tile3D(tx, ty0, tx + wE, ty0 + th, M.early, {h: 0.9, r: 0.32}); tx += wE + (i < 3 ? gi : 0); }
+  const e1 = tx; tx += gg;
+  const l0 = tx; let kEnd = 0, uStart = 0, zx0 = 0;
+  DATA.levels.forEach((s, i) => {
+    const kn = DATA.Ts[i] <= hd;
+    tile3D(tx, ty0, tx + wL, ty0 + th, M.soh, {h: 0.9, r: 0.28, unknown: !kn});
+    if(kn) kEnd = tx + wL; else if(!uStart) uStart = tx;
+    if(i === ZI) zx0 = tx;
+    tx += wL + (i < 19 ? gi : 0);
+  });
+  const l1 = tx;
+  obst('eRow', st0 - 0.2, ty0 - 0.3, l1 + 0.2, ty0 + th + 0.9);
+
+  const by = py1 + 4.4, ay = ty0 - 0.6;
+  out += line(`M${f(px0 + 0.2)},${f(by - 0.7)}V${f(by)}H${f(xh - 0.5)}V${f(by - 0.7)}`, {col: '#000', w: 0.26, cls: 'brk'});
+  out += line(`M${f(xh + 0.5)},${f(by - 0.7)}V${f(by)}H${f(px1 - 0.2)}V${f(by - 0.7)}`, {col: C.pfn, w: 0.26, cls: 'brk'});
+  const inX = (st0 + kEnd)/2, quX = (uStart + l1)/2;
+  out += arrow(`M${f((px0 + xh)/2)},${f(by + 0.2)} C${f((px0 + xh)/2)},${f(by + 2.6)} ${f(inX)},${f(ay - 2.6)} ${f(inX)},${f(ay)}`, {w: 0.3, s: 0.75});
+  out += arrow(`M${f((xh + px1)/2)},${f(by + 0.2)} C${f((xh + px1)/2)},${f(by + 2.6)} ${f(quX)},${f(ay - 2.6)} ${f(quX)},${f(ay)}`, {col: C.pfn, w: 0.3, s: 0.75});
+  out += T((px0 + xh)/2 + 3.0, by + 3.3, 'input', {size: 7});
+  out += T((xh + px1)/2 - 1.6, by + 3.3, 'query', {anchor: 'end', size: 7});
+
+  const yL = ty0 + th + 3.4;
+  out += T((st0 + st0 + wSt)/2, yL, 'static', {anchor: 'middle', size: 7});
+  out += T((e0 + e1)/2, yL, 'early cycles', {anchor: 'middle', size: 7});
+  out += T((l0 + l1)/2 + 4, yL, 'SOH levels 0.99 … 0.80', {anchor: 'middle', size: 7});
+
+  const iy0 = 87.6, iy1 = 96.2, n = 4, iw = 11.0;
+  const ix = i => [120.6, 134.6, 150.8, 164.6][i] - iw/2;
+  const SX0 = 106.6 - 5.7;
+  out += `<rect x="${f(zx0 - 0.25)}" y="${f(ty0 - 0.25)}" width="${f(wL + 0.5)}" height="${f(th + 0.5)}" rx="0.4" fill="none" stroke="${C.pfn}" stroke-width="0.34"/>`;
+  defs += `<linearGradient id="zwE" x1="0.5" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#8fb6e6" stop-opacity="0.40"/><stop offset="1" stop-color="#8fb6e6" stop-opacity="0.06"/></linearGradient>`;
+  under += `<path d="M${f(zx0 - 0.2)},${f(ty0 + th + 0.5)} L${f(ix(0) - 0.6)},${f(iy0 - 1.0)} L${f(ix(n - 1) + iw + 0.6)},${f(iy0 - 1.0)} L${f(zx0 + wL + 0.2)},${f(ty0 + th + 0.5)} Z" fill="url(#zwE)"/>`;
+  const ICON = [
+    ['d$Q$/d$V$', 'peaks'], ['$ΔQ$($V$)', 'mean, var, min', 'Legendre coef.'], ['$ΔV$, $t$~CV~', 'ch./dis. shift'], ['$R$, $ΔT$, EE', 'relaxation']
+  ];
+  for(let i = 0; i < n; i++){
+    const ax0 = ix(i) + 1.6, ax1 = ix(i) + iw - 1.6, ay0 = iy0, ay1 = iy1;
+    out += axis(ax0, ay0, ax1, ay1, '#555');
+    const sx = lin(0, 1, ax0 + 0.2, ax1 - 0.2);
+    if(i === 0){
+      const xs = [...Array(40)].map((_, k) => k/39), sy = lin(0, 1.1, ay1 - 0.2, ay0 + 0.3);
+      const pk = (x, m1, h1, m2, h2) => h1*Math.exp(-(((x-m1)/0.085)**2)) + h2*Math.exp(-(((x-m2)/0.11)**2)) + 0.08;
+      out += `<path d="${path(xs, xs.map(x => pk(x, 0.34, 0.92, 0.68, 0.72)), sx, sy)}" fill="none" stroke="#9aa2ac" stroke-width="0.26"/>`;
+      out += `<path d="${path(xs, xs.map(x => pk(x, 0.40, 0.66, 0.74, 0.48)), sx, sy)}" fill="none" stroke="${C.pfn}" stroke-width="0.34"/>`;
+    } else if(i === 1){
+      const xs = [...Array(30)].map((_, k) => k/29), sy = lin(0, 1.08, ay1 - 0.2, ay0 + 0.3);
+      const q0 = xs.map(x => 1 - x**1.55), q1 = xs.map(x => Math.max(0, 0.82*(1 - x**1.35)));
+      out += `<path d="${path(xs, q0, sx, sy)}${xs.slice().reverse().map((x, k) => `L${f(sx(x))},${f(sy(q1[xs.length-1-k]))}`).join('')}Z" fill="${C.pfn}" fill-opacity="0.2"/>`;
+      out += `<path d="${path(xs, q0, sx, sy)}" fill="none" stroke="#9aa2ac" stroke-width="0.25"/>`;
+      out += `<path d="${path(xs, q1, sx, sy)}" fill="none" stroke="${C.pfn}" stroke-width="0.34"/>`;
+    } else if(i === 2){
+      const sy = lin(0, 1, ay1 - 0.2, ay0 + 0.3);
+      out += `<rect x="${f(sx(0.62))}" y="${f(sy(0.88))}" width="${f(sx(0.95) - sx(0.62))}" height="${f(sy(0.02) - sy(0.88))}" fill="${C.age}" fill-opacity="0.18"/>`;
+      out += `<path d="M${f(sx(0.05))},${f(sy(0.22))} C${f(sx(0.25))},${f(sy(0.68))} ${f(sx(0.45))},${f(sy(0.86))} ${f(sx(0.62))},${f(sy(0.88))} H${f(sx(0.95))}" fill="none" stroke="${C.pfn}" stroke-width="0.34"/>`;
+      out += `<path d="M${f(sx(0.05))},${f(sy(0.15))} C${f(sx(0.30))},${f(sy(0.54))} ${f(sx(0.55))},${f(sy(0.74))} ${f(sx(0.78))},${f(sy(0.88))} H${f(sx(0.95))}" fill="none" stroke="#9aa2ac" stroke-width="0.24"/>`;
+    } else {
+      const xs = [...Array(24)].map((_, k) => k/23), sy = lin(0, 1, ay1 - 0.2, ay0 + 0.3);
+      out += `<path d="${path(xs, xs.map(x => 0.20 + 0.65*x*x), sx, sy)}" fill="none" stroke="${C.age}" stroke-width="0.34"/>`;
+      out += `<path d="${path(xs, xs.map(x => 0.16 + 0.44*x), sx, sy)}" fill="none" stroke="${C.pfn}" stroke-width="0.28" stroke-dasharray="0.7 0.4"/>`;
+    }
+    out += TM(ix(i) + iw/2, iy1 + 2.7, ICON[i], {anchor: 'middle', size: 7, lh: 2.75});
+  }
+  out += T((ix(0) + ix(n - 1) + iw)/2, 107.4, '*Cycle features*  (EFC + 32 per token)', {anchor: 'middle', size: 7});
+  {
+    const sx0 = SX0, sx1 = SX0 + 11.4, scx = (st0 + st0 + wSt)/2;
+    out += arrow(`M${f(scx)},${f(yL + 1.2)} V${f(iy0 - 0.5)}`, {col: '#555d66', w: 0.26, s: 0.7, cls: 'lead'});
+    const ax0 = sx0 + 1.2, ax1 = sx1 - 0.6, X = lin(0, 1, ax0 + 0.2, ax1 - 0.2), Yv = lin(0, 1, iy1 - 0.3, iy0 + 0.4);
+    out += axis(ax0, iy0, ax1, iy1, '#555');
+    out += `<path d="M${f(X(0.02))},${f(Yv(0.30))} C${f(X(0.14))},${f(Yv(0.62))} ${f(X(0.26))},${f(Yv(0.78))} ${f(X(0.38))},${f(Yv(0.86))} H${f(X(0.58))} L${f(X(0.62))},${f(Yv(0.74))} C${f(X(0.74))},${f(Yv(0.62))} ${f(X(0.86))},${f(Yv(0.50))} ${f(X(0.97))},${f(Yv(0.24))}" fill="none" stroke="#000" stroke-width="0.32"/>`;
+    out += `<path d="M${f(X(0.02))},${f(Yv(0.58))} H${f(X(0.38))} C${f(X(0.44))},${f(Yv(0.40))} ${f(X(0.52))},${f(Yv(0.33))} ${f(X(0.58))},${f(Yv(0.31))} H${f(X(0.60))} V${f(Yv(0.06))} H${f(X(0.97))}" fill="none" stroke="${C.pfn}" stroke-width="0.28" stroke-dasharray="0.7 0.4"/>`;
+    out += TM((sx0 + sx1)/2, iy1 + 2.7, ['protocol', 'BOL, 21 values'], {anchor: 'middle', size: 7, lh: 2.75});
+  }
+}
+
+
+rnd.render(S, cam);
+const url3 = canvas.toDataURL("image/png");
+rnd.dispose();
+
+const svg = `<svg id="fig" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family='${FONT}'>
+<defs>${defs}</defs><rect width="${W}" height="${H}" fill="#fff"/>${under}<image x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" href="${url3}"/>${imgs}${out}</svg>`;
+document.getElementById('fig').innerHTML = svg;
+
+{
+  const sv = document.querySelector('#fig svg');
+  const inv = sv.getScreenCTM().inverse();
+  const texts = [...sv.querySelectorAll('text')].filter(t => t.textContent.trim()).map(t => {
+    const b = t.getBBox(), fs = +t.getAttribute('font-size');
+    const y0 = b.y + 0.16*fs, y1 = b.y + b.height - (/[gjpqy(),|]/.test(t.textContent) ? 0 : 0.17*fs);
+    const m = inv.multiply(t.getScreenCTM());
+    const pts = [[b.x,y0],[b.x+b.width,y0],[b.x,y1],[b.x+b.width,y1]].map(([x,y]) => {
+      const p = new DOMPoint(x, y).matrixTransform(m); return [p.x, p.y];
+    });
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    return {s: t.textContent, on: t.classList.contains('on'), b: {x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys)}};
+  });
+  const grow = (b, m) => ({x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m});
+  const ov = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const issues = [];
+  for(let i = 0; i < texts.length; i++){
+    for(let j = i + 1; j < texts.length; j++){
+      if(ov(grow(texts[i].b, 0.25), grow(texts[j].b, 0.25))){
+        issues.push(`TEXT/TEXT "${texts[i].s}" x "${texts[j].s}"`);
+      }
+    }
+  }
+  const OB = OBST.map(o => ({id: o.id, b: {x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1}}));
+  texts.forEach(t => {
+    if(t.on) return;
+    OB.forEach(o => {
+      if(ov(grow(t.b, 0.2), o.b)) issues.push(`TEXT/OBJ "${t.s}" x ${o.id}`);
+    });
+  });
+  for(let i = 0; i < OB.length; i++){
+    for(let j = i + 1; j < OB.length; j++){
+      if(ov(grow(OB[i].b, 0.1), grow(OB[j].b, 0.1))){
+        issues.push(`OBJ/OBJ ${OB[i].id} x ${OB[j].id}`);
+      }
+    }
+  }
+  const paths = [...sv.querySelectorAll('path.arr, path.lead, path.rail, path.brk')];
+  paths.forEach(p => {
+    const pts = [];
+    const L = p.getTotalLength();
+    for(let s = 0; s <= L; s += 0.2) pts.push(p.getPointAtLength(s));
+    const cls = p.getAttribute('class');
+    texts.forEach(o => {
+      const bb = grow(o.b, 0.35);
+      const hit = pts.find(q => q.x > bb.x0 && q.x < bb.x1 && q.y > bb.y0 && q.y < bb.y1);
+      if(hit) issues.push(`TEXT/${cls} "${o.s}" @${hit.x.toFixed(1)},${hit.y.toFixed(1)}`);
+    });
+    const inner = pts.filter((q, i) => i*0.2 > 0.7 && i*0.2 < L - 0.7);
+    OB.forEach(o => {
+      const bb = grow(o.b, -0.25);
+      if(inner.some(q => q.x > bb.x0 && q.x < bb.x1 && q.y > bb.y0 && q.y < bb.y1)){
+        issues.push(`LINE/OBJ ${cls} x ${o.id}`);
+      }
+    });
+  });
+  texts.forEach(o => {
+    const r = o.b;
+    if(r.x0 < 0.5 || r.y0 < 0.5 || r.x1 > W - 0.5 || r.y1 > H - 0.5) issues.push(`FRAME "${o.s}"`);
+  });
+  const isTick = s => /^(\d+(\.\d+)?|10\d)$/.test(s.replace(/\s/g, ''));
+  const labels = texts.filter(t => !isTick(t.s));
+  document.getElementById('check').textContent = JSON.stringify({n: texts.length, labels: labels.length, obj: OB.length, issues, list: labels.map(t => t.s)});
+}
+document.body.setAttribute('data-done', '1');
+</script>
+</body></html>

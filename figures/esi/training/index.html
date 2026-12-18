@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- ESI Fig. S1 Training and validation loss of BattPFN. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. S1 Training and validation loss of BattPFN.</title>
+<link rel="stylesheet" href="../kit/head.css">
+</head>
+<body>
+<div id="wrap"><div id="fig"></div><div id="tip"></div></div><pre id="check"></pre>
+<script type="module">
+import { PT, LW, METHOD, T, f, lin, linTicks, marker, polyline, hit, scaffold, frameAxes, yTicks, grid, yLabel, xTicks, KSH, SW, legendBand } from "../kit/lib.js";
+await document.fonts.ready;
+const D = await (await fetch("data.json")).json();
+const SEED = { 0: METHOD["BattPFN"].col, 1: KSH[2], 2: KSH[0] };
+const W = 171, H = 68, F = scaffold(W, H);
+const P = [{ x0: 14, x1: 82, s0: 0, s1: 40000, y0: 2.5, y1: 4.2, t0: 2.6, st: 0.2, l: "a", t: "Whole run" },
+           { x0: 99, x1: 167, s0: 10000, s1: 40000, y0: 2.62, y1: 2.84, t0: 2.64, st: 0.04, l: "b", t: "From 10\u00a0000 steps" }];
+const PY0 = 10.5, PY1 = 52;
+for (const p of P) {
+  const X = lin(p.s0, p.s1, p.x0, p.x1), Y = lin(p.y0, p.y1, PY1, PY0);
+  const yt = linTicks(p.t0, p.y1, p.st);
+  F.out += `<g class="pair">${F.title(p.x0 - 12, 4.6, p.l, p.t)}</g>`;
+  F.under += grid(p.x0, p.x1, Y, yt);
+  F.out += frameAxes(p.x0, p.x1, PY0, PY1) + yTicks(p.x0, Y, yt, v => v.toFixed(p.st < 0.1 ? 2 : 1));
+  F.out += xTicks(X, PY1, linTicks(p.s0, p.s1, 10000), v => String(v / 1000));
+  F.out += T((p.x0 + p.x1) / 2, PY1 + 7.2, "Training steps (thousands)", { anchor: "middle" });
+  F.out += yLabel(p.x0 - 8.6, PY0, PY1, "Loss (negative log-likelihood)");
+  for (const s of ["2", "1", "0"]) {
+    const r = D.runs[s], c = SEED[s];
+    const idx = r.step.map((v, i) => i).filter(i => r.step[i] >= p.s0 && r.step[i] <= p.s1 && r.train[i] <= p.y1 && r.val[i] <= p.y1);
+    F.out += polyline(idx.map(i => [X(r.step[i]), Y(r.train[i])]), c, { dash: "1.2 0.8", w: 0.75 * PT, cls: "dt" });
+    F.out += polyline(idx.map(i => [X(r.step[i]), Y(r.val[i])]), c, { cls: "dv" });
+    idx.forEach(i => { F.out += marker("circle", X(r.step[i]), Y(r.val[i]), c, true, 0.95);
+      F.hits += hit(X(r.step[i]), Y(r.val[i]), `Seed ${s}, step ${r.step[i]}: validation ${r.val[i].toFixed(3)}, training ${r.train[i].toFixed(3)}`); });
+  }
+}
+const ln = (c, dash, mk) => (x, y) => polyline([[x, y], [x + SW, y]], c, { w: dash ? 0.75 * PT : LW.data, dash, cls: "sw" }) + (mk ? marker("circle", x + SW / 2, y, c, true, 0.95) : "");
+F.out += legendBand([{ label: "Validation", draw: ln("#55595e", "", true) }, { label: "Training, running mean", draw: ln("#55595e", "1.2 0.8", false) },
+                     { label: "Seed 0", draw: ln(SEED[0], "", false) }, { label: "Seed 1", draw: ln(SEED[1], "", false) }, { label: "Seed 2", draw: ln(SEED[2], "", false) }],
+                    2, 169, PY1 + 13.4, { rows: 1, maxGap: 6.0 });
+F.finish();
+</script></body></html>

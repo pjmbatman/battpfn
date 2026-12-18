@@ -1,0 +1,29 @@
+# Physics-informed prior tables of BattPFN (paper setting).
+# Parameter ranges of the prior: battpfn/prior/sampler.py (PRIOR); simulator: battpfn/prior/simulator.py.
+# Output folders are relative to data/prior (BATTPFN_DATA/prior).
+#
+# A run = parts of n_designs designs x cells_per_design cells; part k uses seed seed0 + k. Each worker process runs its
+# parts in sequence on one GPU, and the sampler's coordinate map is kept across the parts of a worker, so `workers`
+# is part of the seed: with workers as below, the tables are those of the paper (bit for bit on the same software
+# stack). Any other worker count gives an equally valid draw of the same prior.
+# Paper hardware: 8 workers on NVIDIA B200 GPUs; wall time ~30 min (main run) and ~25 min (extension run).
+
+cells_per_design: 18
+runs:
+  - name: main                  # 8 training tables + held-out validation table (2000 designs, seed seed0 + 100000)
+    out: battpfn/train
+    n_designs: 7650
+    parts: 8
+    seed0: 11000
+    heldout:
+      out: battpfn/heldout
+      n_designs: 2000
+      seed_offset: 100000
+      keep_raw: true            # raw simulation output of the held-out set (prior-predictive checks)
+    workers: 8                  # held-out set on its own worker; training part k on worker k % 7
+  - name: extension             # 8 more training tables (same prior, other seeds): 2x training data
+    out: battpfn/train_ext
+    n_designs: 7650
+    parts: 8
+    seed0: 61000
+    workers: 8                  # part k on worker k

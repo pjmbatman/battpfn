@@ -1,0 +1,38 @@
+# Evaluation of the paper (scripts/05_evaluate.py). Every model is evaluated on identical episodes: the same query cells,
+# prediction starts, reference cells and scored points.
+
+prediction_starts: [10, 20, 50, 100]     # h in EFC; a cell is used at h if SOH(h) >= 0.85 and its record continues after h
+k_grid: [0, 1, 2, 4]                     # numbers of reference cells (random draws)
+physical_qc: true                        # quality rules of the real cells (battpfn/cells.py)
+rate_fix: true                           # C-rate input correction of 13 cells (battpfn/data/registry.py)
+
+# use case -> prediction starts evaluated
+use_cases:
+  manufacturing: [10, 20, 50, 100]       # same design, same protocol; references drawn at random (k = 1, 2, 4)
+  formation: [10, 20, 50, 100]           # UMich baseline vs fast formation, same protocol; references of the other process
+  current: [10, 100]                     # identifiable references: nearest milder and harsher current condition (k = 2, 4)
+  temperature: [10, 100]                 # identifiable references: nearest colder and hotter temperature within 10 K (k = 2, 4)
+  current_random: [10, 100]              # references drawn at random from every eligible cell (all reference configurations)
+  temperature_random: [10, 100]
+seed_zero_only: [current_random, temperature_random]   # evaluated for training seed 0 only (unless named with --use-cases)
+
+models:
+  battpfn:
+    weights: battpfn_s{seed}.pt
+    seeds: [0, 1, 2]
+    mode: icl                            # reference cells are read in context; no retraining
+  general_pfn:
+    weights: general_pfn_s{seed}.pt
+    seeds: [0, 1, 2]
+    mode: icl
+  foundation_model:
+    weights: foundation_model/{institution}.pt   # the fold that did not see the query cell's institution
+    seeds: [0]
+    mode: finetune                       # k = 0: pretrained model as is; k > 0: fine-tuned on the k reference cells
+    finetune: {lr: 3.0e-4, steps: 100, batch: 32}
+
+# Instability check: the foundation model fine-tuned again with other fine-tuning seeds on the identifiable reference sets
+finetune_seeds:
+  seeds: [1, 2]
+  use_cases: [current, temperature]
+  prediction_starts: [10]

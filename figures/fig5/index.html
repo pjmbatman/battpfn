@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<!-- Fig. 5 Generalisation across chemistries. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. 5 Generalisation across chemistries.</title>
+<style>
+ body{margin:0;padding:16px;background:#fff;font-family:"Liberation Sans",Arial,sans-serif}
+ #wrap{position:relative;width:171mm}
+ #fig svg{width:171mm;height:auto;display:block}
+ #tip{position:absolute;pointer-events:none;background:#fff;border:0.5px solid #333;border-radius:4px;padding:3px 6px;font:11px/1.35 "Liberation Sans",Arial,sans-serif;color:#000;display:none;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.15);z-index:5}
+ .hit{cursor:crosshair}
+ #check{font:11px monospace;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="wrap"><div id="fig"></div><div id="tip"></div></div><pre id="check"></pre>
+<script type="module">
+import { PT, LW, FONT, C, DASH, CHEM, f, T, measure, lin, lg, P, line, hit, logTicks, logMinor, axes, swatch, legendGrid,
+         satinLayer, layoutCheck, tooltips } from "./figkit.js";
+import * as ST from "../common/status.js";
+const QS = new URLSearchParams(location.search); const FIG_H = QS.get("h") === "100" ? 100 : 10;
+const DATA_URL = QS.get("data") || "data.json";
+await document.fonts.ready;
+const D = await fetch(DATA_URL).then(r => r.json());
+
+const ORDER = D.meta.order, [K0, K1] = D.meta.k_panels, EOL = D.meta.eol;
+const [QLO, QHI] = D.meta.band, TOL = D.meta.parity_tol, BANDPCT = Math.round((QHI - QLO) * 100);
+const devOnly = c => D.examples.concat(D.parity).some(e => e.chem === c && e.setting_only);
+const chemName = c => CHEM[c].name;
+const pc = v => `${Math.round(v * 100)} %`;
+const M = D.meta.method_label || "BattPFN";
+
+const W = 171, ML = 2, MR = 169;
+const HA = 3.6;
+const aX0 = ML + 9.0, aGap = 3.9, aPW = (MR - aX0 - (ORDER.length - 1) * aGap) / ORDER.length;
+const subOf = e => [`${e.inst} · ${e.T.toFixed(0)} °C`];
+const SUB2 = D.examples.some(e => ORDER.includes(e.chem) && measure(subOf(e)[0]) > aPW + aGap - 1.5);
+const subLines = e => SUB2 ? [e.inst, `${e.T.toFixed(0)} °C`] : subOf(e);
+const aSub = HA + 5.3, aSub2 = aSub + 3.7, aPy0 = aSub2 + (SUB2 ? 3.5 : 0) + 2.2, aPH = 15.0, aPy1 = aPy0 + aPH;
+
+let out = "", hits = "", defs = "";
+const S3 = satinLayer();
+const panelHead = (x, y, l, title) => T(x, y, `*${l}*`, { size: 9 }) + T(x + 4.3, y, `*${title}*`, { size: 8 });
+const icon = (x, yBase, c, o = {}) => S3.cell(x, yBase + 0.45, CHEM[c].fam, Object.assign({ id: `cyl:${c}:${x.toFixed(1)}` }, o));
+const crossX = (xs, ys, thr) => { for (let i = 1; i < xs.length; i++) { const a = ys[i - 1], b = ys[i]; if (a == null || b == null) continue; if (a >= thr && b < thr) return xs[i - 1] + (a - thr) / (a - b) * (xs[i] - xs[i - 1]); } return null; };
+const interp = (xs, ys, x) => { for (let i = 1; i < xs.length; i++) if (xs[i] >= x) { const u = (x - xs[i - 1]) / (xs[i] - xs[i - 1] || 1); return ys[i - 1] + u * (ys[i] - ys[i - 1]); } return ys[ys.length - 1]; };
+const niceStep = (xmax, wmm) => [25, 50, 100, 200, 250, 400, 500, 1000, 2000, 2500, 5000].find(s => xmax / s <= Math.max(1.6, Math.min(3.2, wmm / 6.8)));
+
+function trajPlot({ px0, px1, py0, py1, e, preds, id, ylab, tipHead, xlabMax = px1 + 2.2 }) {
+  const YR = [EOL - 0.03, 1.012];
+  const tEnd = Math.max(...preds.map(p => p.q.t[p.q.t.length - 1]));
+  const ends = [crossX(e.true.efc, e.true.soh, EOL)].concat(preds.map(p => crossX(p.q.t, p.q.q50, EOL))).map(v => v == null ? tEnd : v);
+  const AXX = D.meta.cmp_axes && D.meta.cmp_axes.xmax[e.chem];
+  const xmax = AXX || Math.min(tEnd, Math.max(...ends) * 1.08), step = niceStep(xmax, px1 - px0);
+  const X = lin(0, xmax, px0, px1), Y = lin(YR[0], YR[1], py1, py0);
+  const cid = `c${id}`, pid = `p${id}`;
+  defs += `<clipPath id="${cid}"><rect x="${f(px0)}" y="${f(py0 - 0.6)}" width="${f(px1 - px0)}" height="${f(py1 - py0 + 0.6)}"/></clipPath>`;
+  defs += `<clipPath id="${pid}"><rect x="${f(px0)}" y="${f(py0 - 0.6)}" width="${f(px1 - px0)}" height="${f(Y(EOL) - py0 + 0.6)}"/></clipPath>`;
+  let s = `<path class="ref" d="M${f(px0)},${f(Y(EOL))}H${f(px1)}" stroke="#000" stroke-width="${f(LW.axis)}" stroke-dasharray="${DASH.eol}"/>`;
+  const bandPath = q => { const n = q.t.length; return `${P(q.t.map((v, j) => [X(v), Y(Math.min(YR[1], q.q90[j]))]))}${q.t.slice().reverse().map((v, j) => `L${f(X(v))},${f(Y(q.q10[n - 1 - j]))}`).join("")}Z`; };
+  preds.forEach(p => { if (p.fill) s += ST.mark(p.rec, `<path d="${bandPath(p.q)}" fill="${p.fill}" clip-path="url(#${pid})"/>`); });
+  preds.forEach(p => { if (p.edge) ["q10", "q90"].forEach(k => s += ST.mark(p.rec, line(p.q.t.map((v, j) => [X(v), Y(Math.min(YR[1], p.q[k][j]))]), p.edge, LW.thin, { dash: p.edgeDash || "", clip: pid }))); });
+  const ef = e.true.efc, es = e.true.soh, sH = interp(ef, es, e.h);
+  const past = ef.map((v, j) => v <= e.h ? [X(v), Y(es[j])] : null).filter(Boolean).concat([[X(e.h), Y(sH)]]);
+  const fut = [[X(e.h), Y(sH)]].concat(ef.map((v, j) => v > e.h && v <= xmax * 1.01 ? [X(v), Y(es[j])] : null).filter(Boolean));
+  s += line(fut, "#000", LW.data, { dash: DASH.truth, clip: cid });
+  preds.forEach(p => s += ST.mark(p.rec, line(p.q.t.map((v, j) => [X(v), Y(p.q.q50[j])]), p.c, p.w, { dash: p.dash || "", clip: pid })));
+  s += line(past, "#000", LW.thick, { clip: cid });
+  s += `<path class="ref" d="M${f(X(e.h))},${f(py0)}V${f(py1)}" stroke="#000" stroke-width="${f(LW.axis)}" stroke-dasharray="${DASH.h}"/>`;
+  const xt = []; for (let v = 0; v <= xmax + 1e-6; v += step) xt.push([v, X(v) + measure(String(v)) / 2 <= xlabMax ? String(v) : ""]);
+  s += axes(X, Y, px0, px1, py0, py1, { xt, yt: [[0.8, "0.8"], [0.9, "0.9"], [1.0, "1.0"]], ylab, yl: ylab ? "SOH" : "", ylx: 6.4 });
+  preds.forEach(p => p.q.t.forEach((v, j) => { if (v > xmax || p.q.q50[j] < EOL) return;
+    hits += hit(X(v), Y(p.q.q50[j]), 0.45, `${tipHead}\n${p.name}, EFC ${v.toFixed(0)}: median ${p.q.q50[j].toFixed(3)}, ${BANDPCT} % interval ${p.q.q10[j].toFixed(3)}–${Math.min(1, p.q.q90[j]).toFixed(3)}` +
+      `\nSOH CRPS ${p.q.crps.toFixed(4)} · predicted EOL ${p.q.t80[1].toFixed(0)} EFC [${p.q.t80[0].toFixed(0)}, ${p.q.t80[2].toFixed(0)}]${p.extra || ""}` + ST.tip(p.rec)); }));
+  ef.forEach((v, j) => { if (v <= xmax && es[j] >= YR[0]) hits += hit(X(v), Y(es[j]), 0.4, `${tipHead}\nmeasured, EFC ${v.toFixed(0)}: SOH ${es[j].toFixed(3)}${v <= e.h ? " (record, ≤ h)" : " (measured after h)"}\nh = ${e.h} EFC · measured EOL ${e.eol} EFC`); });
+  return s;
+}
+
+out += panelHead(ML, HA, "a", "Example predictions, one query cell per chemistry");
+const exOf = c => D.examples.find(x => x.chem === c);
+ORDER.forEach((c, i) => {
+  const e = exOf(c); if (!e) return;
+  const px0 = aX0 + i * (aPW + aGap), px1 = px0 + aPW;
+  const ic = icon(px0 + 0.75, aSub, c);
+  out += T(px0 + 0.75 + ic.w / 2 + 1.0, aSub, `*${chemName(c)}*`);
+  subLines(e).forEach((t, j) => out += T(px0, aSub2 + j * 3.5, t));
+  const head = `${chemName(c)} · ${e.dataset} · cell ${e.cell} (design ${e.design}, ${e.n_design} cells)\nreferences (k = ${K1}, same design and condition): ${e.refs.slice(0, K1).join(", ")}`;
+  const pk = k => `\ntypicality: CRPS percentile ${e.pct["k" + k].crps_all} (${e.pct["k" + k].n_all} query cells at k = ${k}), ${e.pct["k" + k].crps_chem} (${CHEM[c].name}, ${e.pct["k" + k].n_chem}); EOL-error percentile ${e.pct["k" + k].ape_all}`;
+  out += trajPlot({ px0, px1, py0: aPy0, py1: aPy1, e, id: `a${i}`, ylab: i === 0, tipHead: head, preds: [
+    { q: e["k" + K0], rec: e, fill: C.band0, c: C.pfn, w: LW.data, dash: DASH.k0, name: `${M} k = ${K0}`, extra: pk(K0) },
+    { q: e["k" + K1], rec: e, fill: C.band, c: C.pfn, w: LW.data * 1.15, name: `${M} k = ${K1}`, extra: pk(K1) }] });
+});
+out += T((aX0 + MR) / 2, aPy1 + 6.6, "Cycles (EFC)", { anchor: "middle" });
+const legA = legendGrid([
+  ["line", { c: "#000", w: LW.thick }, "Measured up to $h$"],
+  ["line", { c: "#000", w: LW.data, dash: DASH.truth }, "Measured after $h$"],
+  ["band", { fill: C.band0, c: C.pfn, dash: DASH.k0 }, `${M}, $k$ = ${K0}`],
+  ["band", { fill: C.band, c: C.pfn, w: LW.data * 1.15 }, `${M}, $k$ = ${K1}`],
+  ["vline", { dash: DASH.h }, D.meta.h_fallback === false ? `Prediction start $h$ = ${D.meta.h_start} EFC` : "Prediction start $h$"],
+  ["line", { c: "#000", w: LW.axis, dash: DASH.eol }, `End of life, SOH = ${EOL}`],
+], aX0 - 1.0, MR, aPy1 + 10.9, { gapC: 3.2 });
+out += legA.svg;
+
+const HB = legA.bottom + 6.4;
+const PK = D.meta.parity_k;
+const KEYW = PK.length > 3 ? 26.0 : 41.0, kX0 = MR - KEYW;
+const bSub = HB + 5.0, bPy0 = bSub + 2.4, bpx0 = ML + 12.2, bGap = PK.length > 3 ? 3.4 : 4.2;
+const bS = (kX0 - 5.0 - bpx0 - bGap * (PK.length - 1)) / PK.length, bPy1 = bPy0 + bS;
+
+out += panelHead(ML, HB, "b", "Predicted versus measured end of life, reference cells of the same design and condition");
+const tq = (r, k) => r["k" + k].t80;
+const vals = D.parity.flatMap(r => [r.eol, ...PK.filter(k => r["k" + k]).map(k => tq(r, k)[1])]);
+const PLH = D.meta.cmp_axes ? D.meta.cmp_axes.parity_lohi : [Math.min(...vals), Math.max(...vals)];
+const lo0 = PLH[0] / 1.25, hi0 = PLH[1] * 1.25;
+const XRb = [10 ** (Math.floor(Math.log10(lo0) * 4) / 4), 10 ** (Math.ceil(Math.log10(hi0) * 4) / 4)];
+const XTb2 = (() => { const t = []; for (let e = Math.floor(Math.log10(XRb[0])); e <= Math.ceil(Math.log10(XRb[1])); e++) [1, 3].forEach(m => { const v = m * 10 ** e; if (v >= XRb[0] && v <= XRb[1]) t.push([v, String(v)]); }); return t; })();
+const XMb = logMinor(...XRb, XTb2);
+const thin = (ticks, X) => { const keep = [], pr = v => Math.abs(Math.log10(v) % 1) < 1e-9 ? 0 : 1;
+  ticks.slice().sort((a, b) => pr(a[0]) - pr(b[0])).forEach(([v, s]) => { const w = measure(s) / 2 + 0.6, x = X(v);
+    if (keep.every(k => Math.abs(k.x - x) > k.w + w)) keep.push({ v, s, x, w }); });
+  return ticks.map(([v, s]) => [v, keep.some(k => k.v === v) ? s : ""]); };
+const famCol = c => C.fam[CHEM[c].fam[0]], famRing = c => CHEM[c].fam[1] ? C.fam[CHEM[c].fam[1]] : null;
+const dot = (x, y, r, c, cls = "mk") => { const ring = famRing(c);
+  return `<circle class="${cls}" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${famCol(c)}" fill-opacity="0.85" stroke="${ring || "#fff"}" stroke-width="${f(ring ? 0.28 : 0.08)}"/>`; };
+let bBot = 0;
+PK.forEach((k, pi) => {
+  const px0 = bpx0 + pi * (bS + bGap), px1 = px0 + bS, X = lg(...XRb, px0, px1), Y = lg(...XRb, bPy1, bPy0);
+  const stt = D.parity_stats.find(s => s.k === k);
+  out += T(px0, bSub, `*$k$ = ${k}*`);
+  const cid = `cb${pi}`; defs += `<clipPath id="${cid}"><rect x="${f(px0)}" y="${f(bPy0)}" width="${f(bS)}" height="${f(bS)}"/></clipPath>`;
+  const diag = m => line([[X(XRb[0]), Y(XRb[0] * m)], [X(XRb[1]), Y(XRb[1] * m)]], m === 1 ? "#000" : "#8a8f96", LW.axis, { dash: m === 1 ? DASH.eol : "0.35 0.6", cls: "ref", clip: cid });
+  out += diag(1 - TOL) + diag(1 + TOL) + diag(1);
+  const rows = D.parity.filter(r => r["k" + k]).sort((a, b) => (a.example - b.example));
+  rows.forEach(r => { const q = tq(r, k), x = X(r.eol);
+    out += ST.mark(r, `<path class="wh" d="M${f(x)},${f(Y(Math.min(XRb[1], q[2])))}V${f(Y(Math.max(XRb[0], q[0])))}" stroke="${famCol(r.chem)}" stroke-opacity="0.32" stroke-width="${f(LW.thin)}" clip-path="url(#${cid})"/>`); });
+  rows.forEach(r => { const q = tq(r, k), x = X(r.eol), y = Y(Math.min(XRb[1], Math.max(XRb[0], q[1])));
+    out += ST.mark(r, dot(x, y, 0.48, r.chem));
+    if (r.example) out += `<circle class="mk" cx="${f(x)}" cy="${f(y)}" r="1.05" fill="none" stroke="#000" stroke-width="${f(LW.thin)}"/>`;
+    hits += hit(x, y, 0.7, `${chemName(r.chem)} · ${r.dataset} · cell ${r.cell}${r.example ? " (example in a)" : ""}\nk = ${k}: measured EOL ${r.eol.toFixed(0)} EFC, predicted ${q[1].toFixed(0)} EFC [${q[0].toFixed(0)}, ${q[2].toFixed(0)}] (${BANDPCT} % interval)` +
+      `\nerror ${(100 * (q[1] - r.eol) / r.eol).toFixed(0)} % · h = ${r.h} EFC · SOH CRPS ${r["k" + k].crps.toFixed(4)}` + ST.tip(r)); });
+  const xtb = thin(XTb2, X).map(([v, s]) => [v, X(v) + measure(s) / 2 > px1 + bGap / 2 - 0.4 ? "" : s]);
+  out += axes(X, Y, px0, px1, bPy0, bPy1, { xt: xtb, yt: XTb2, minor: XMb, yminor: XMb, ylab: pi === 0, xl: "Measured EOL (EFC)", yl: pi === 0 ? "Predicted EOL (EFC)" : "", ylx: 9.8 });
+  const sx = (px0 + px1) / 2, sy = bPy1 + 10.4;
+  bBot = bPy1 + 6.6;
+  hits += hit(px0 + 4, bSub - 1, 2.5, `k = ${k}: ${stt.n} query cells (${stt.n_designs} designs) with ${k} reference cell(s) of the same design and condition\nmean |error| ${pc(stt.mean_ape_design)} (design-balanced; over cells ${pc(stt.mean_ape)}) · cells with error > 50 %: ${pc(stt.gt50)} · within ±${Math.round(TOL * 100)} %: ${pc(stt.within20)} · measured EOL inside the ${BANDPCT} % interval: ${pc(stt.cov80)}\nper chemistry n: ${Object.entries(stt.n_by_chem).map(([c, n]) => `${CHEM[c].name} ${n}`).join(", ")}` + ST.tip(stt));
+});
+let bKeyBot;
+{
+  const x0 = kX0, dy = 3.6; let y = bPy0 + 1.6;
+  const nk = c => PK.map(k => D.parity_stats.find(s => s.k === k).n_by_chem[c]).join(" / ");
+  const items = [];
+  items.push(x => T(x, y, "Chemistry"));
+  ORDER.forEach(c => items.push(x => { icon(x + 0.65, y, c, { r: 0.6, h: 1.6 }); return T(x + 2.1, y, chemName(c)); }));
+  items.push(null);
+  items.push(x => `<circle cx="${f(x + 1.05)}" cy="${f(y - 0.85)}" r="1.05" fill="none" stroke="#000" stroke-width="${f(LW.thin)}"/>` + T(x + 3.0, y, "Example in a"));
+  items.push(x => swatch("line", x, y - 0.85, 3.6, { c: "#000", w: LW.axis, dash: DASH.eol }) + T(x + 5.0, y, "1:1 line"));
+  items.push(x => swatch("line", x, y - 0.85, 3.6, { c: "#8a8f96", w: LW.axis, dash: "0.35 0.6" }) + T(x + 5.0, y, `±${Math.round(TOL * 100)}%`));
+  const wl = `${BANDPCT}% interval of the predicted EOL`, wlines = measure(wl) + 2.0 <= MR - x0 ? [wl] : [`${BANDPCT}% interval of the`, "predicted EOL"];
+  items.push(x => line([[x + 0.6, y - 2.1], [x + 0.6, y + 0.4]], famCol("NMC"), LW.thin, { cls: "sw", cap: "butt" }) + dot(x + 0.6, y - 0.85, 0.48, "NMC", "sw") +
+    wlines.map((t, j) => T(x + 2.0, y + j * 3.1, t)).join(""));
+  items.forEach(it => { if (it === null) { y += dy * 0.5; return; } out += it(x0); bKeyBot = y; y += dy; });
+  bKeyBot += (wlines.length - 1) * 3.1;
+  if (false && D.meta.n_not_shown_h100) {
+    const words = `${D.meta.n_not_shown_h100} cells without a start at $h$ = ${D.meta.h_start} EFC are not shown`.split(" "), nl = [];
+    words.forEach(w => { const t = nl.length ? nl[nl.length - 1] + " " + w : w;
+      if (nl.length && measure(t) <= MR - x0) nl[nl.length - 1] = t; else nl.push(w); });
+    y = bKeyBot + (wlines.length > 1 ? 3.1 : 0) + dy * 1.2;
+    nl.forEach((t, j) => out += T(x0, y + j * 3.1, t, { fill: "#555" }));
+    bKeyBot = y + (nl.length - 1) * 3.1;
+  }
+  if (ORDER.some(c => measure(chemName(c)) + 2.1 > MR - x0)) console.error("b key too wide");
+}
+const H = +(Math.max(bBot, bKeyBot) + 2.2).toFixed(2);
+
+const img3 = S3.render(W, H);
+const svg = `<svg id="fig" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family='${FONT}'>
+<defs>${defs}</defs><rect width="${W}" height="${H}" fill="#fff"/>${img3}${out}<g class="hov">${hits}</g></svg>`;
+document.getElementById("fig").innerHTML = svg;
+tooltips(document.getElementById("wrap"));
+const sv = document.querySelector("#fig svg");
+const chk = layoutCheck(sv, W, H, S3.OBST);
+document.getElementById("check").textContent = JSON.stringify({ H, legendRows: [legA.rows], ...chk });
+ST.apply(sv); ST.key(D, document.getElementById("wrap"));
+document.body.setAttribute("data-done", "1");
+</script>
+</body></html>

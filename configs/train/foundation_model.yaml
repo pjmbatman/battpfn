@@ -1,0 +1,24 @@
+# Real-data foundation model: 14 leave-one-institution-out folds, seed 0 (paper setting).
+# qc: false is the setting of the released weights: the folds were trained on the real cells without the
+# physical-plausibility cleaning that every evaluation applies.
+# Paper run: NVIDIA B200 GPUs (shared with other jobs), ~12 min per fold.
+model: foundation_model
+seed: 0
+qc: false
+steps: 6000
+batch: 256
+lr: 1.0e-3                       # AdamW, weight decay 0.01, 300 warm-up steps, cosine schedule
+warmup: 300
+val_every: 250                   # validation on 15 % of the fold's cells; best checkpoint kept
+world:
+  h_lo: 3                        # prediction start h ~ LogU(h_lo, h_hi) EFC, accepted iff SOH(h) >= 0.85
+  h_hi: 3000
+sampler:
+  q_strict: true
+loss:
+  cens_tail: true
+# fixed fine-tuning setting on reference cells (applied per task by the evaluation, scripts/05)
+finetune:
+  lr: 3.0e-4
+  steps: 100
+  batch: 32

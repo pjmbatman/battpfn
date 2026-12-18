@@ -1,0 +1,160 @@
+<h2 class="ti">Table S1 Parameters of the physics-informed prior: distributions and sources.</h2>
+<p class="cap">For each parameter of the physics-informed prior the table gives the distribution used and a representative source. Notation: U(a, b) uniform; logU(a, b) log-uniform; N(μ, σ) normal with mean μ and standard deviation σ; p probability; EFC equivalent full cycles; SOC state of charge; dec decades; lifetime = EFC to SOH 0.80. Parameters are drawn once per design (cell type) and shared by all its cells unless marked “per cell”. A dash in the Source column marks a quantity set by the cell model or by the composition of the training data.</p>
+<h3 class="sub">Layer 1 Mechanism equations: coefficients that set the form of each degradation mechanism</h3>
+<p class="cap">Established degradation mechanisms are written in standard form, with ranges on the coefficients that set the strength and condition dependence of each mechanism; exponents and activation energies that differ between cell types take measured literature ranges.</p>
+<div class="scroll"><table class="t">
+<thead><tr><th>Mechanism</th><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td rowspan="3">Time-driven SEI growth (proceeds also during storage; t<sup>n</sup> × temperature × negative-electrode potential)</td><td>Time exponent n of SEI growth</td><td>U(0.45, 0.8), shared by designs of the same material</td><td>Schimpe 2018</td></tr>
+<tr><td>Activation energy of time-driven SEI growth</td><td>Base U(20, 55) kJ mol<sup>−1</sup> × own log-normal multiplier (log s.d. 0.8), clipped to 10–120 kJ mol<sup>−1</sup></td><td>Schimpe 2018</td></tr>
+<tr><td>e-folds of SEI rate per 0.1 V drop in negative-electrode potential</td><td>U(0, 2) × sensitivity multiplier (Layer 3), capped at 3.9</td><td>Reniers 2019</td></tr>
+<tr><td rowspan="4">Temperature dependence of cycle ageing (cold side: plating and diffusion stress; hot side: side reactions; two-branch Arrhenius)</td><td>Temperature of slowest cycle ageing</td><td>U(5, 45) °C, correlation 0.7 within a material</td><td>Bozorgchenani 2022</td></tr>
+<tr><td>Apparent activation energy, cold side</td><td>(0.6–2.2) × (activation energy of negative-electrode solid diffusion + negative-electrode charge transfer)</td><td>Schimpe 2018</td></tr>
+<tr><td>Apparent activation energy, hot side</td><td>logU(15, 100) kJ mol<sup>−1</sup> (median 39), correlation 0.7 within a material</td><td>Schimpe 2018</td></tr>
+<tr><td>Sharpness of the transition between the two branches</td><td>U(1, 3)</td><td>–</td></tr>
+<tr><td rowspan="8">SEI growth and active-material loss from cycling stress (cracking + fatigue; stress = temperature × depth × current)</td><td>Depth-of-discharge exponent (negative and positive electrode separately)</td><td>U(1, 2.5), sensitivity multiplier on the part above 1, capped at 4.5</td><td>Omar 2014</td></tr>
+<tr><td>Charge-current exponent</td><td>U(0.3, 1.25) × negative-electrode diffusion-time correction (0.35–1.6×; smaller for thin high-power electrodes) × sensitivity multiplier, capped at 4</td><td>Schimpe 2018</td></tr>
+<tr><td>Discharge-current exponent</td><td>U(0, 0.7) × sensitivity multiplier (same range for all chemistries)</td><td>Ning 2003</td></tr>
+<tr><td>Accumulation exponent of cycle-driven SEI loss (below 1: SEI on cracks self-limits)</td><td>1 (p 0.4), otherwise U(0.4, 1)</td><td>O'Kane 2022</td></tr>
+<tr><td>Accumulation exponent of active-material loss (above 1: acceleration, knee pathway)</td><td>1 (p 0.35), otherwise U(1.5, 3)</td><td>Attia 2022</td></tr>
+<tr><td>Margin factor on negative-electrode active-material loss (share masked by negative-electrode excess)</td><td>U(3, 7)</td><td>Lain 2019</td></tr>
+<tr><td>Fraction of lost active material that takes lithium with it (negative, positive)</td><td>U(0, 1) each</td><td>Birkl 2017</td></tr>
+<tr><td>Increase of negative-electrode cycling stress with silicon content (× (1 + k × silicon fraction))</td><td>k ~ U(0, 6)</td><td>Moyassari 2022</td></tr>
+<tr><td>Positive-electrode loss at high potential</td><td>e-folds of positive-electrode loss per 0.2 V rise in positive-electrode potential</td><td>U(0, 2) × sensitivity multiplier, capped at 7.8</td><td>Reniers 2019</td></tr>
+<tr><td rowspan="4">Lithium plating (irreversible loss while the negative-electrode potential is below a threshold)</td><td>Plating threshold potential</td><td>U(−0.04, 0) V vs Li/Li<sup>+</sup>, per cell N(0, 2–10 mV)</td><td>Reniers 2019</td></tr>
+<tr><td>Transition width near the threshold</td><td>logU(2, 5) mV</td><td>–</td></tr>
+<tr><td>Irreversible loss per unit of plating</td><td>logU(1×10⁻⁴, 3×10⁻³) per (C·h·10 mV)</td><td>McShane 2020</td></tr>
+<tr><td>Plating feedback from pore clogging</td><td>On with p 0.5, strength logU(0.5, 3), clipped at 4×</td><td>Yang 2017</td></tr>
+<tr><td rowspan="2">Electrolyte consumption (exponential depletion, coupled to SEI)</td><td>Probability of occurrence and strength</td><td>On with p 0.4, strength logU(0.05, 1); electrolyte-amount multiplier logU(0.5, 3); SEI coupling fraction U(0, 1)</td><td>Li 2025</td></tr>
+<tr><td>Activation energy of electrolyte consumption</td><td>Base U(5, 40) kJ mol<sup>−1</sup> × own log-normal multiplier, clipped to 5–120 kJ mol<sup>−1</sup></td><td>–</td></tr>
+<tr><td>Resistance growth</td><td>Growth coefficients of resistances and time constants with SEI, active-material loss and electrolyte</td><td>Ohmic and interfacial resistance U(0.5, 5); coupling to active-material loss U(0, 3), U(0.5, 5); time constants U(0, 5), U(0, 3); hysteresis U(0, 2)</td><td>O'Kane 2022</td></tr>
+<tr><td rowspan="2">Weights of the degradation mechanisms</td><td>Shares of time-driven SEI / cycle-driven SEI / negative-electrode loss / positive-electrode loss</td><td>Gamma shape 0.7 / 0.4 / 1.5 / 0.4, probability off 0.25 / 0.3 / 0.05 / 0.3; for LFP, positive-electrode loss share × 0.25</td><td>–</td></tr>
+<tr><td>Shares of smooth degradation and knee mechanisms</td><td>Smooth share 1 (p 0.35), otherwise logU(0.2, 1)</td><td>Attia 2022</td></tr>
+<tr><td rowspan="2">Early capacity change and recovery</td><td>Magnitude of early capacity gain or loss</td><td>0 (p 0.5), otherwise U(−0.06, +0.08); wetting share U(0, 1); time scale logU(5, 300) EFC</td><td>Spingler 2020</td></tr>
+<tr><td>Capacity-recovery events after rest</td><td>0 (p 0.5), otherwise rate logU(1×10⁻⁴, 5×10⁻³); size U(0.2, 1.5%); decay logU(5, 100) EFC</td><td>Epding 2019</td></tr>
+</tbody>
+</table></div>
+
+<h3 class="sub">Layer 2 Parameters: values that differ between cell types and between cells</h3>
+<p class="cap">On the same mechanism equations, cell types differ in materials, electrode balance, resistance, thermal behaviour and reference lifetime, and lots and cells of one type differ slightly; reference lifetime and cell and lot spread take measured values on commercial cells, measurement noise follows test standards, and test protocols follow the ranges of published test plans and standards.</p>
+<h3 class="sub">Layer 2a Electrode materials</h3>
+<div class="scroll"><table class="t">
+<thead><tr><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Positive-electrode chemistry</td><td>Uniform over five families: NMC, LCO, NCA, LFP, sodium-ion (NVPF polyanion + hard carbon); curves within a family uniform</td><td>–</td></tr>
+<tr><td>Blend of two positive-electrode materials of the same family</td><td>p 0.2, blend fraction U(0.3, 0.7)</td><td>Albertus 2009</td></tr>
+<tr><td>Deformation of the electrode equilibrium-potential curves</td><td>Two curve-shape exponents logU(0.8, 1.25), potential shift N(0, 12 mV) (clipped at ±30 mV)</td><td>–</td></tr>
+<tr><td>Silicon in the graphite negative electrode</td><td>p 0.25, silicon fraction U(0.05, 0.25)</td><td>Lain 2019</td></tr>
+<tr><td>Negative-to-positive capacity ratio (N/P)</td><td>U(1.02, 1.25), at least 1.02 per cell</td><td>Mao 2018</td></tr>
+<tr><td>Lithium lost during formation</td><td>U(0.03, 0.15) (fraction of capacity), per cell N(0, 0.1–1%)</td><td>Mao 2018</td></tr>
+<tr><td>Upper charge / lower discharge voltage</td><td>Uniform by family: NMC 4.05–4.45 / 2.0–3.0 V, LCO 4.10–4.45 / 2.5–3.1, NCA 4.05–4.40 / 2.0–3.0, LFP 3.45–3.75 / 1.8–2.6, sodium-ion 3.80–4.30 / 1.5–2.8 V</td><td>–</td></tr>
+</tbody>
+</table></div>
+
+<h3 class="sub">Layer 2b Resistance, transport and heat</h3>
+<div class="scroll"><table class="t">
+<thead><tr><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Ohmic resistance and two RC resistances (normalised to 1 A h)</td><td>logU(0.01, 0.12), logU(0.005, 0.06), logU(0.01, 0.3) Ω; per-cell log spread logU(0.01, 0.08)</td><td>–</td></tr>
+<tr><td>RC time constants</td><td>logU(5, 60) s, logU(300, 20 000) s</td><td>–</td></tr>
+<tr><td>Resistance rise near the empty and full states</td><td>Magnitude logU(0.05, 20) / logU(0.02, 1), width U(0.03, 0.2) / U(0.03, 0.15); second term logU(0.1, 30) / logU(0.05, 10), width U(0.05, 0.3) / U(0.03, 0.2)</td><td>–</td></tr>
+<tr><td>Electrolyte concentration polarisation: magnitude, limiting current, time constant</td><td>U(0.01, 0.05) V; logU(3, 40) C; logU(20, 600) s</td><td>Valøen 2005</td></tr>
+<tr><td>Solid-state diffusion time (negative, positive electrode)</td><td>logU(0.01, 1) h, logU(0.02, 4) h; per-cell log spread</td><td>–</td></tr>
+<tr><td>Activation energies of resistance, diffusion and electrolyte transport</td><td>Charge transfer U(15, 40) kJ mol<sup>−1</sup>, plus U(0, 20) for the negative electrode; solid-state diffusion U(20, 50) each; limiting current U(10, 25)</td><td>–</td></tr>
+<tr><td>Negative-electrode share of the fast overpotential</td><td>U(0.2, 0.7)</td><td>Landesfeind 2017</td></tr>
+<tr><td>Voltage hysteresis</td><td>Silicon or high-hysteresis positive electrode: logU(5, 30) mV, otherwise logU(0.5, 5) mV; relaxation coefficient logU(5, 50)</td><td>Plett 2004</td></tr>
+<tr><td>Steady-state self-heating at 1C</td><td>logU(0.1, 10) K</td><td>Waldmann 2015</td></tr>
+<tr><td>Thermal time constant</td><td>logU(0.05, 1.5) h</td><td>Ji 2013</td></tr>
+</tbody>
+</table></div>
+
+<h3 class="sub">Layer 2c Reference lifetime (25 °C, 1C charge and discharge, full depth of discharge, to SOH 0.80)</h3>
+<div class="scroll"><table class="t">
+<thead><tr><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>LFP</td><td>log₁₀-normal, median 3000, s.d. 0.28 dec (5th–95th percentile 1040–8660 EFC)</td><td>Spingler 2020</td></tr>
+<tr><td>NMC</td><td>Median 1100, 0.30 dec (350–3430)</td><td>Hesse 2017</td></tr>
+<tr><td>NCA</td><td>Median 800, 0.30 dec (260–2490)</td><td>Gerosa 2025</td></tr>
+<tr><td>LCO</td><td>Median 600, 0.18 dec</td><td>LP-503759 datasheet</td></tr>
+<tr><td>Sodium-ion (NVPF / hard carbon)</td><td>Median 2400, 0.35 dec (640–9040)</td><td>Broux 2019</td></tr>
+<tr><td>Limits of the reference lifetime</td><td>Clipped to 150–20 000 EFC</td><td>–</td></tr>
+</tbody>
+</table></div>
+
+<h3 class="sub">Layer 2d Spread across designs, lots and cells</h3>
+<div class="scroll"><table class="t">
+<thead><tr><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Difference between designs of the same material (innovation width of material-shared coefficients)</td><td>logU(0.02, 0.6); 2–5 designs per material</td><td>Schindler 2021a</td></tr>
+<tr><td>Innovation width of design-specific coefficients (voltage window, electrode balance, resistance, thermal) within a material</td><td>logU(0.02, 0.2)</td><td>–</td></tr>
+<tr><td>Cell-to-cell lifetime spread (same design, same lot)</td><td>Log s.d. per design logU(0.02, 0.1)</td><td>Harris 2017</td></tr>
+<tr><td>Lot-to-lot shift</td><td>One lot (p 0.5), otherwise 2–3; log s.d. of the lot shift logU(0.05, 0.4)</td><td>Schindler 2021a</td></tr>
+<tr><td>Latent cell quality (poorer cells: higher resistance, larger formation loss, smaller N/P margin, easier plating, less electrolyte, shorter lifetime)</td><td>s.d. logU(0.05, 0.4), share common to the lot U(0.2, 0.8), loadings per coefficient within U(0, 1.5)</td><td>Rumpf 2017</td></tr>
+<tr><td>Manufacturing variation per cell</td><td>N/P, resistance scale and capacity scale each log s.d. logU(0.003, 0.03); formation loss logU(0.001, 0.01); mechanism coefficients logU(0.02, 0.4)</td><td>Rumpf 2017</td></tr>
+</tbody>
+</table></div>
+
+<h3 class="sub">Layer 2e Sibling designs that differ only in formation</h3>
+<div class="scroll"><table class="t">
+<thead><tr><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Share of designs with formation-variant siblings</td><td>0.18 (same material, same design, same protocol set)</td><td>–</td></tr>
+<tr><td>Multiplier on lithium lost during formation</td><td>× logU(0.7, 1.6), clipped to 0.01–0.2</td><td>Mao 2018</td></tr>
+<tr><td>Multiplier on ohmic resistance</td><td>× logU(0.85, 1.2)</td><td>Mao 2018</td></tr>
+<tr><td>Multiplier on interfacial (SEI film) resistance</td><td>× logU(0.63, 1.6)</td><td>Pathan 2019</td></tr>
+<tr><td>Multiplier on the low-SOC resistance rise</td><td>× logU(0.8, 1.25)</td><td>–</td></tr>
+<tr><td>Shift of the reference lifetime</td><td>× exp(N(0, 0.35) × share of time- and cycle-driven SEI)</td><td>Mao 2018</td></tr>
+<tr><td>Quantities drawn anew</td><td>SEI time exponent, early capacity change, wetting share</td><td>Mao 2018</td></tr>
+</tbody>
+</table></div>
+
+<h3 class="sub">Layer 2f Measurement noise</h3>
+<div class="scroll"><table class="t">
+<thead><tr><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Voltage measurement noise</td><td>logU(0.5, 5) mV</td><td>IEC 62660-1</td></tr>
+<tr><td>Current offset</td><td>U(−0.5%, +0.5%)</td><td>IEC 62660-1</td></tr>
+<tr><td>Capacity measurement noise</td><td>logU(1×10⁻⁴, 3×10⁻³)</td><td>Smith 2010</td></tr>
+<tr><td>Temperature measurement noise / chamber-to-cell temperature offset</td><td>logU(0.1, 0.5) K / N(0, 1.0 K)</td><td>IEC 62660-1</td></tr>
+</tbody>
+</table></div>
+
+<h3 class="sub">Layer 2g Test protocols (test practice)</h3>
+<div class="scroll"><table class="t">
+<thead><tr><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Ambient temperature</td><td>25 °C (p 0.30), U(10, 45) °C (p 0.45), U(−20, 55) °C (p 0.25)</td><td>INL test manual</td></tr>
+<tr><td>Reference performance test (RPT): temperature / current / presence</td><td>25 °C (p 0.5, or when ambient &lt; 5 °C), otherwise ambient; {0.05, 0.1, 0.2, 1/3, 0.5, 1} C uniform; p 0.5 (always for partial-depth tests)</td><td>INL test manual</td></tr>
+<tr><td>Rest after charge and discharge</td><td>0 (p 0.3), otherwise logU(1 min, 4 h)</td><td>IEC 61960-3</td></tr>
+<tr><td>Charge current</td><td>exp(N(0.15, 0.6)) C (p 0.85), otherwise logU(0.1, 8) C; clipped to 0.05–10C</td><td>A123 ANR26650M1B datasheet</td></tr>
+<tr><td>Charge and discharge rate factor for sodium-ion cells</td><td>Charge × 2.5 always; discharge × 2.5 (p 0.5)</td><td>Tiamat NVPF18650-B3 datasheet</td></tr>
+<tr><td>Charging protocol</td><td>CC–CV 0.45 / stepped decreasing current 0.25 / multi-step in arbitrary order 0.10 / fast charge (CC, then lower current) 0.20; step currents and switch points uniform or log-uniform</td><td>Tomaszewska 2019</td></tr>
+<tr><td>CV cut-off current</td><td>No CV (p 0.2), otherwise logU(0.02, 0.3) C</td><td>Luh &amp; Blank 2024</td></tr>
+<tr><td>Discharge current</td><td>exp(N(0, 0.7)) C (p 0.65), otherwise logU(0.1, 6) C; resistance-dependent cap 1.5 / (ohmic + interfacial + 0.3 × diffusion resistance)</td><td>Luh &amp; Blank 2024</td></tr>
+<tr><td>Multi-step discharge</td><td>p 0.15; first step logU(0.3, 6) C, switch point U(0.1, 0.6)</td><td>Luh &amp; Blank 2024</td></tr>
+<tr><td>CV hold at the end of discharge</td><td>p 0.2, cut-off logU(0.02, 0.7 × discharge current) C</td><td>Luh &amp; Blank 2024</td></tr>
+<tr><td>Depth of discharge</td><td>Full (p 0.7), otherwise U(0.1, 0.9); partial-depth windows centred on mid-SOC with p 0.5</td><td>Wang 2011</td></tr>
+<tr><td>Voltage-limited partial window</td><td>p 0.12 of full-depth tests, width U(0.2, 0.7) (SOC), position uniform</td><td>Luh &amp; Blank 2024</td></tr>
+<tr><td>Protocol set of one design</td><td>One protocol (p 0.25), otherwise 2–5; the others change one factor (p 0.75) or two factors of the reference protocol, and 0.2 are drawn independently</td><td>Luh &amp; Blank 2024</td></tr>
+<tr><td>Shares of the changed factor</td><td>Charge current 0.22, discharge current 0.13, temperature 0.20, voltage window 0.10, CV cut-off 0.12, rest 0.10, charge-step structure 0.13</td><td>–</td></tr>
+<tr><td>Change of charge or discharge current</td><td>Small change (p 0.4) × logU(0.8, 1.25), otherwise × logU(1/3, 3)</td><td>Luh &amp; Blank 2024</td></tr>
+<tr><td>Change of temperature</td><td>± U(5, 30) K (within −20 to 55 °C)</td><td>Schimpe 2018</td></tr>
+<tr><td>Change of voltage window</td><td>Upper charge voltage ± U(0.05, 0.15) V (p 0.45) / lower discharge voltage ± U(0.1, 0.4) V (p 0.2) / full → partial depth U(0.3, 0.9)</td><td>Luh &amp; Blank 2024</td></tr>
+<tr><td>Change of CV cut-off</td><td>CV added or removed (p 0.3), or × logU(0.3, 3), clipped to 0.01–0.5C</td><td>Schimpe 2018</td></tr>
+<tr><td>Single-factor ladder (0.3 of multi-protocol designs)</td><td>Factor: charge current 0.45 / temperature 0.35 / discharge current 0.20; 3–5 levels; current: start logU(0.2, 1.5) C × ratio logU(1.3, 3); temperature: start U(−15, 25) °C, step U(5, 15) K</td><td>Luh &amp; Blank 2024</td></tr>
+</tbody>
+</table></div>
+
+<h3 class="sub">Layer 3 Residual: what the known mechanisms do not explain</h3>
+<p class="cap">Degradation models fitted with one parameter set across several conditions still miss the measured lifetime by about 10–50% at conditions outside the fit; the prior adds a lifetime shift of this size per cell type and test condition, a multiplier that jointly raises or lowers the condition sensitivity of a cell type, and a slowly fluctuating degradation rate for each cell.</p>
+<div class="scroll"><table class="t">
+<thead><tr><th>Quantity</th><th>Distribution used</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>Lifetime shift per test condition (log-lifetime shift shared by the cells of one design and one protocol)</td><td>N(0, s), s ~ U(0.15, 0.55) per design</td><td>Gasper 2021; Schimpe 2018</td></tr>
+<tr><td>Condition-sensitivity multiplier (jointly scales the sensitivity of a cell type to charge and discharge current, depth and electrode potential)</td><td>exp(N(0, 0.8)), shared by designs of the same material; physical caps of Layer 1 applied after multiplication</td><td>Feinauer 2024</td></tr>
+<tr><td>Activation-energy multiplier (time-driven SEI, electrolyte consumption)</td><td>exp(N(0, 0.8)), drawn separately from the above; clipping ranges of Layer 1 apply</td><td>Feinauer 2024</td></tr>
+<tr><td>Slowly fluctuating degradation rate per cell</td><td>Amplitude U(0, 0.15) (exponent) per design, phase per cell</td><td>Feinauer 2024</td></tr>
+</tbody>
+</table></div>
+
+<p class="ref"><b>Sources.</b> <b>A123 ANR26650M1B datasheet</b>: A123 Systems / Lithium Werks, ANR26650M1-B nanophosphate lithium-ion cell datasheet. <b>Albertus 2009</b>: Albertus, P., Christensen, J., Newman, J. Experiments on and modeling of positive electrodes with multiple active materials for lithium-ion batteries. J. Electrochem. Soc. 156, A606 (2009). DOI: 10.1149/1.3129656. <b>Arora 1999</b>: Arora, P., Doyle, M., White, R. E. J. Electrochem. Soc. 146, 3543–3553 (1999). DOI: 10.1149/1.1392512. <b>Attia 2022</b>: Attia, P. M. et al. Review – “Knees” in lithium-ion battery aging trajectories. J. Electrochem. Soc. 169, 060517 (2022). DOI: 10.1149/1945-7111/ac6d13. <b>Birkl 2017</b>: Birkl, C. R., Roberts, M. R., McTurk, E., Bruce, P. G., Howey, D. A. Degradation diagnostics for lithium ion cells. J. Power Sources 341, 373–386 (2017). DOI: 10.1016/j.jpowsour.2016.12.011. <b>Bozorgchenani 2022</b>: Bozorgchenani, M. et al. Experimental confirmation of C-rate dependent minima shifts in Arrhenius plots of Li-ion battery aging. J. Electrochem. Soc. 169, 030509 (2022). DOI: 10.1149/1945-7111/ac580d. <b>Broussely 2001</b>: Broussely, M. et al. Aging mechanism in Li ion cells and calendar life predictions. J. Power Sources 97–98, 13–21 (2001). DOI: 10.1016/S0378-7753(01)00722-4. <b>Broux 2019</b>: Broux, T. et al. High rate performance for carbon-coated Na<sub>3</sub>V<sub>2</sub>(PO<sub>4</sub>)<sub>2</sub>F<sub>3</sub> in Na-ion batteries. Small Methods 3, 1800215 (2019). DOI: 10.1002/smtd.201800215. <b>Deshpande 2012</b>: Deshpande, R., Verbrugge, M., Cheng, Y.-T., Wang, J., Liu, P. Battery cycle life prediction with coupled chemical degradation and fatigue mechanics. J. Electrochem. Soc. 159, A1730–A1738 (2012). DOI: 10.1149/2.049210jes. <b>Dubarry 2012</b>: Dubarry, M., Truchot, C., Liaw, B. Y. Synthesize battery degradation modes via a diagnostic and prognostic model. J. Power Sources 219, 204–216 (2012). DOI: 10.1016/j.jpowsour.2012.07.016. <b>Edge 2021</b>: Edge, J. S. et al. Lithium ion battery degradation: what you need to know. Phys. Chem. Chem. Phys. 23, 8200–8221 (2021). DOI: 10.1039/d1cp00359c. <b>Epding 2019</b>: Epding, B., Rumberg, B., Jahnke, H., Stradtmann, I., Kwade, A. J. Energy Storage 22, 249–256 (2019). DOI: 10.1016/j.est.2019.02.015. <b>Feinauer 2024</b>: Feinauer, M., Wohlfahrt-Mehrens, M., Hölzle, M., Waldmann, T. Temperature-driven path dependence in Li-ion battery cyclic aging. J. Power Sources 594, 233948 (2024). DOI: 10.1016/j.jpowsour.2023.233948. <b>Forgez 2010</b>: Forgez, C. et al. Thermal modeling of a cylindrical LiFePO<sub>4</sub>/graphite lithium-ion battery. J. Power Sources 195, 2961–2968 (2010). DOI: 10.1016/j.jpowsour.2009.10.105. <b>Gasper 2021</b>: Gasper, P., Gering, K., Dufek, E. &amp; Smith, K. Challenging practices of algebraic battery life models through statistical validation and model identification via machine-learning. J. Electrochem. Soc. 168, 020502 (2021). DOI: 10.1149/1945-7111/abdde1. <b>Gerosa 2025</b>: Gerosa et al. Impact of testing method on safety assessment of aged Li-ion cells: Part I – Li plating as main aging mechanism. J. Electrochem. Soc. 172, 030502 (2025). DOI: 10.1149/1945-7111/adb804. <b>Guo 2022</b>: Guo, J., Li, Y., Meng, J., Pedersen, K., Gurevich, L., Stroe, D.-I. Understanding the mechanism of capacity increase during early cycling of commercial NMC/graphite lithium-ion batteries. J. Energy Chem. 74, 34–44 (2022). DOI: 10.1016/j.jechem.2022.07.005. <b>Gyenes 2015</b>: Gyenes, Stevens, Chevrier, Dahn. J. Electrochem. Soc. 162, A278–A283 (2015). DOI: 10.1149/2.0191503jes. <b>Harris 2017</b>: Harris, S. J., Harris, D. J., Li, C. Failure statistics for commercial lithium ion batteries: a study of 24 pouch cells. J. Power Sources 342, 589–597 (2017). DOI: 10.1016/j.jpowsour.2016.12.083. <b>Hesse 2017</b>: Hesse, H. C. et al. Lithium-ion battery storage for the grid – a review of stationary battery storage system design tailored for applications in modern power grids. Energies 10, 2107 (2017). DOI: 10.3390/en10122107. <b>IEC 61960-3</b>: IEC 61960-3:2017, Secondary lithium cells and batteries for portable applications – Part 3. DOI: – (standard). <b>IEC 62660-1</b>: IEC 62660-1:2018, Secondary lithium-ion cells for the propulsion of electric road vehicles – Part 1: Performance testing. DOI: – (standard). <b>INL test manual</b>: Christophersen, J. P. Battery Test Manual for Electric Vehicles, Revision 3. Idaho National Laboratory, INL/EXT-15-34184 (2015). DOI: 10.2172/1186745. <b>Ji 2013</b>: Ji, Zhang, Wang. J. Electrochem. Soc. 160, A636 (2013). DOI: 10.1149/2.047304jes. <b>Lain 2019</b>: Lain, M. J., Brandon, J., Kendrick, E. Design strategies for high power vs. high energy lithium ion cells. Batteries 5, 64 (2019). DOI: 10.3390/batteries5040064. <b>Landesfeind 2017</b>: Landesfeind, J., Pritzl, D., Gasteiger, H. A. An analysis protocol for three-electrode Li-ion battery impedance spectra: Part I. Analysis of a high-voltage positive electrode. J. Electrochem. Soc. 164, A1773–A1783 (2017). DOI: 10.1149/2.0131709jes. <b>Li 2025</b>: Li, Kirkaldy, Oehler, Marinescu, Offer, O'Kane. Nat. Commun. 16, 2776 (2025). DOI: 10.1038/s41467-025-57968-3. <b>LP-503759 datasheet</b>: LP-503759 Li-polymer cell specification. <b>Luh &amp; Blank 2024</b>: Luh, M., Blank, T. Comprehensive battery aging dataset: capacity and impedance fade measurements of a lithium-ion NMC/C-SiO cell. Sci. Data 11, 1004 (2024). DOI: 10.1038/s41597-024-03831-x. <b>Mao 2018</b>: Mao, C. et al. Balancing formation time and electrochemical performance of high energy lithium-ion batteries. J. Power Sources 402, 107–115 (2018). DOI: 10.1016/j.jpowsour.2018.09.019. <b>McShane 2020</b>: McShane, E. J., Colclasure, A. M., Brown, D. E., Konz, Z. M., Smith, K., McCloskey, B. D. Quantification of inactive lithium and solid–electrolyte interphase species on graphite electrodes after fast charging. ACS Energy Lett. 5, 2045–2051 (2020). DOI: 10.1021/acsenergylett.0c00859. <b>Moyassari 2022</b>: Moyassari, E. et al. The role of silicon in silicon-graphite composite electrodes regarding specific capacity, cycle stability, and expansion. J. Electrochem. Soc. 169, 010504 (2022). DOI: 10.1149/1945-7111/ac4545. <b>Ning 2003</b>: Ning, G., Haran, B., Popov, B. N. Capacity fade study of lithium-ion batteries cycled at high discharge rates. J. Power Sources 117, 160–169 (2003). DOI: 10.1016/S0378-7753(03)00029-6. <b>O'Kane 2022</b>: O'Kane, S. E. J. et al. Lithium-ion battery degradation: how to model it. Phys. Chem. Chem. Phys. 24, 7909–7922 (2022). DOI: 10.1039/d2cp00417h. <b>Omar 2014</b>: Omar, N. et al. Lithium iron phosphate based battery – assessment of the aging parameters and development of cycle life model. Appl. Energy 113, 1575–1585 (2014). DOI: 10.1016/j.apenergy.2013.09.003. <b>Pathan 2019</b>: Pathan, T. S., Rashid, M., Walker, M., Widanage, W. D., Kendrick, E. Active formation of Li-ion batteries and its effect on cycle life. J. Phys. Energy 1, 044003 (2019). DOI: 10.1088/2515-7655/ab2e92. <b>Plett 2004</b>: Plett, G. L. J. Power Sources 134, 262–276 (2004). DOI: 10.1016/j.jpowsour.2004.02.032. <b>Ploehn 2004</b>: Ploehn, Ramadass, White. J. Electrochem. Soc. 151, A456 (2004). DOI: 10.1149/1.1644601. <b>Reniers 2019</b>: Reniers, Mulder, Howey. Review and performance comparison of mechanical-chemical degradation models for lithium-ion batteries. J. Electrochem. Soc. 166, A3189–A3200 (2019). DOI: 10.1149/2.0281914jes. <b>Rumpf 2017</b>: Rumpf, K., Naumann, M., Jossen, A. Experimental investigation of parametric cell-to-cell variation and correlation based on 1100 commercial lithium-ion cells. J. Energy Storage 14, 224–243 (2017). DOI: 10.1016/j.est.2017.09.010. <b>Safari 2009</b>: Safari, Morcrette, Teyssot, Delacourt. J. Electrochem. Soc. 156, A145 (2009). DOI: 10.1149/1.3043429. <b>Schimpe 2018</b>: Schimpe, M. et al. Comprehensive modeling of temperature-dependent degradation mechanisms in lithium iron phosphate batteries. J. Electrochem. Soc. 165, A181–A193 (2018). DOI: 10.1149/2.1181714jes. <b>Schindler 2021a</b>: Schindler, M. et al. J. Electrochem. Soc. 168, 060522 (2021). DOI: 10.1149/1945-7111/ac03f6. <b>Smith 2010</b>: Smith, A. J., Burns, J. C., Trussler, S., Dahn, J. R. Precision measurements of the coulombic efficiency of lithium-ion batteries and of electrode materials for lithium-ion batteries. J. Electrochem. Soc. 157, A196 (2010). DOI: 10.1149/1.3268129. <b>Spingler 2020</b>: Spingler, F. B., Naumann, M., Jossen, A. Capacity recovery effect in commercial LiFePO<sub>4</sub>/graphite cells. J. Electrochem. Soc. 167, 040526 (2020). DOI: 10.1149/1945-7111/ab7900. <b>Tiamat NVPF18650-B3 datasheet</b>: Tiamat, NVPF18650-B3 sodium-ion cell datasheet (2023). <b>Subramanian 2001</b>: Subramanian, V. R., Ritter, J. A. &amp; White, R. E. Approximate solutions for galvanostatic discharge of spherical particles I. Constant diffusion coefficient. J. Electrochem. Soc. 148, E444 (2001). DOI: 10.1149/1.1409397. <b>Tomaszewska 2019</b>: Tomaszewska, A. et al. Lithium-ion battery fast charging: a review. eTransportation 1, 100011 (2019). DOI: 10.1016/j.etran.2019.100011. <b>Valøen 2005</b>: Valøen, L. O., Reimers, J. N. Transport properties of LiPF<sub>6</sub>-based Li-ion battery electrolytes. J. Electrochem. Soc. 152, A882 (2005). DOI: 10.1149/1.1872737. <b>Waldmann 2014</b>: Waldmann, T., Wilka, M., Kasper, M., Fleischhammer, M., Wohlfahrt-Mehrens, M. Temperature dependent ageing mechanisms in lithium-ion batteries – a post-mortem study. J. Power Sources 262, 129–135 (2014). DOI: 10.1016/j.jpowsour.2014.03.112. <b>Waldmann 2015</b>: Waldmann et al. J. Electrochem. Soc. 162, A921 (2015). DOI: 10.1149/2.0561506jes. <b>Wang 2011</b>: Wang, J. et al. Cycle-life model for graphite-LiFePO<sub>4</sub> cells. J. Power Sources 196, 3942–3948 (2011). DOI: 10.1016/j.jpowsour.2010.11.134. <b>Yang 2017</b>: Yang, X.-G., Leng, Y., Zhang, G., Ge, S., Wang, C.-Y. Modeling of lithium plating induced aging of lithium-ion batteries: transition from linear to nonlinear aging. J. Power Sources 360, 28–40 (2017). DOI: 10.1016/j.jpowsour.2017.05.110.</p>

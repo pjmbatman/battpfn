@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "battpfn"
+version = "1.0.0"
+description = "BattPFN: a foundation model for accelerating lifetime qualification of battery cells with interpretable uncertainty"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Jimin Park" }, { name = "Jung-Il Choi", email = "jic@yonsei.ac.kr" }]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26,<3",
+    "scipy>=1.11",
+    "pandas>=2.0,<3",
+    "torch>=2.2",
+    "pyyaml>=6.0",
+    "matplotlib>=3.7",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+figures = ["playwright>=1.40"]          # then: python -m playwright install chromium
+ocp = ["pybamm>=24.1"]                  # only to rebuild the bundled open-circuit-potential library
+test = ["pytest>=7"]
+all = ["playwright>=1.40", "pybamm>=24.1", "pytest>=7"]
+
+[project.scripts]
+battpfn-predict = "battpfn.predict:main"
+
+[project.urls]
+Repository = "https://github.com/pjmbatman/battpfn"
+
+[tool.setuptools.packages.find]
+include = ["battpfn*"]
+
+[tool.setuptools.package-data]
+battpfn = ["resources/*.json", "resources/*.npz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,154 @@
+[
+ {
+  "name": "Chen2020",
+  "electrode": "pos",
+  "family": "NMC",
+  "hyst": false,
+  "U0": 4.368033340554266,
+  "U1": 3.568100281643513
+ },
+ {
+  "name": "Ecker2015",
+  "electrode": "pos",
+  "family": "NMC",
+  "hyst": false,
+  "U0": 4.334608239141478,
+  "U1": 3.572356073184143
+ },
+ {
+  "name": "Mohtat2020",
+  "electrode": "pos",
+  "family": "NMC",
+  "hyst": false,
+  "U0": 4.29705276686262,
+  "U1": 3.632511208876244
+ },
+ {
+  "name": "Ai2020",
+  "electrode": "pos",
+  "family": "LCO",
+  "hyst": false,
+  "U0": 4.360520785013488,
+  "U1": 3.71337211539204
+ },
+ {
+  "name": "Ramadass2004",
+  "electrode": "pos",
+  "family": "LCO",
+  "hyst": false,
+  "U0": 4.367830373269984,
+  "U1": 2.2727170003065185
+ },
+ {
+  "name": "Marquis2019",
+  "electrode": "pos",
+  "family": "LCO",
+  "hyst": false,
+  "U0": 4.220045457316139,
+  "U1": 2.718132358044377
+ },
+ {
+  "name": "NCA_Kim2011",
+  "electrode": "pos",
+  "family": "NCA",
+  "hyst": false,
+  "U0": 4.292209988106102,
+  "U1": 2.8091948110174267
+ },
+ {
+  "name": "Prada2013",
+  "electrode": "pos",
+  "family": "LFP",
+  "hyst": true,
+  "U0": 3.7264532688107943,
+  "U1": 2.893805907515376
+ },
+ {
+  "name": "Chayambuka2022",
+  "electrode": "pos",
+  "family": "NaPE",
+  "hyst": false,
+  "U0": 4.174902358334114,
+  "U1": 3.573356865070329
+ },
+ {
+  "name": "Chen2020",
+  "electrode": "neg",
+  "family": "graphite",
+  "hyst": false,
+  "U0": 2.1630565540872815,
+  "U1": 0.09192000030808316
+ },
+ {
+  "name": "Ai2020",
+  "electrode": "neg",
+  "family": "graphite",
+  "hyst": false,
+  "U0": 0.8864465857322771,
+  "U1": 0.09932099774641209
+ },
+ {
+  "name": "Ecker2015",
+  "electrode": "neg",
+  "family": "graphite",
+  "hyst": false,
+  "U0": 1.1598630113796151,
+  "U1": 0.08361896753364235
+ },
+ {
+  "name": "Marquis2019",
+  "electrode": "neg",
+  "family": "graphite",
+  "hyst": false,
+  "U0": 0.2734554529561963,
+  "U1": 0.06571787958281772
+ },
+ {
+  "name": "Mohtat2020",
+  "electrode": "neg",
+  "family": "graphite",
+  "hyst": false,
+  "U0": 0.882866377566954,
+  "U1": 0.0909186228716944
+ },
+ {
+  "name": "NCA_Kim2011",
+  "electrode": "neg",
+  "family": "graphite",
+  "hyst": false,
+  "U0": 0.35478980939163396,
+  "U1": 0.03669228522792724
+ },
+ {
+  "name": "OKane2022",
+  "electrode": "neg",
+  "family": "graphite",
+  "hyst": false,
+  "U0": 1.7356752022894584,
+  "U1": 0.08140499848460685
+ },
+ {
+  "name": "Ramadass2004",
+  "electrode": "neg",
+  "family": "graphite",
+  "hyst": false,
+  "U0": 0.5182939538855668,
+  "U1": 0.06444248548730823
+ },
+ {
+  "name": "Chen2020_composite_Si",
+  "electrode": "neg",
+  "family": "SiOx",
+  "hyst": true,
+  "U0": 0.9258549755781711,
+  "U1": 0.11181363614969016
+ },
+ {
+  "name": "Chayambuka2022",
+  "electrode": "neg",
+  "family": "hardcarbon",
+  "hyst": false,
+  "U0": 1.5286242125997287,
+  "U1": 0.037292243971359
+ }
+]

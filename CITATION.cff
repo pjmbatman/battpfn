@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software or the released models, please cite the paper below."
+title: "BattPFN"
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/pjmbatman/battpfn"
+doi: 10.5281/zenodo.25155076
+authors:
+  - family-names: Park
+    given-names: Jimin
+    affiliation: Yonsei University
+  - family-names: Choi
+    given-names: Jung-Il
+    affiliation: Yonsei University
+    email: jic@yonsei.ac.kr
+preferred-citation:
+  type: article
+  title: "BattPFN: a foundation model for accelerating lifetime qualification of battery cells with interpretable uncertainty"
+  authors:
+    - family-names: Park
+      given-names: Jimin
+    - family-names: Choi
+      given-names: Jung-Il
+  year: 2026
+  # doi: to be added upon publication

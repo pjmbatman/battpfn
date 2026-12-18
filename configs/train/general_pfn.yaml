@@ -1,0 +1,37 @@
+# General PFN training on the generic random-SCM prior (paper setting; seeds 0, 1, 2): the BattPFN network and
+# training budget, without relation labels.
+# Paper run: one NVIDIA B200 GPU per seed, ~380 s per 1000 steps; the released weights were stopped after 33,000 of
+# the 40,000 scheduled steps (best validation checkpoint at step 33,000; validation loss had flattened).
+model: general_pfn
+tables:                          # relative to data/prior
+  train: [general_pfn/set0, general_pfn/set1]
+  val: general_pfn/set0/val.npz
+steps: 40000                     # length of the cosine schedule
+stop_after: 33001                # the released weights: stopped after step 33,000 (remove to run the full schedule)
+batch: 1024
+cmax: 25
+lr: 1.0e-3
+warmup: 500
+d: 192
+L: 8
+val_every: 1000
+world:
+  relations: false               # all references from the query's task, no relation labels
+  alpha: 0.5
+  h_lo: 3
+  h_hi: 3000
+  E_lo: 10
+  E_hi: 3000
+  p_complete: 0.4
+sampler:
+  p_zero: 0.15
+  p_fdrop: 0.15
+  q_strict: true
+  ep_mix: [0.5, 0.25, 0.25]      # same-design episodes: any / same / different protocol (static protocol distance)
+  p_tol_same: 0.08
+  p_tol_diff: 0.25
+  fdrop_target: {relax1: 0.65, relax2: 0.65, dT_max: 0.8}
+  fdrop_static: true
+loss:
+  cens_tail: true
+  border_top: 9.0

@@ -1,0 +1,22 @@
+# data, weights, records and everything the scripts write
+/data/
+/outputs/
+*.pt
+*.npz
+!battpfn/resources/*.npz
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# editors / OS
+.DS_Store
+.idea/
+.vscode/

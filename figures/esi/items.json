@@ -1,0 +1,93 @@
+[
+ {
+  "slug": "theory",
+  "label": "Note S1",
+  "title": "Theory",
+  "kind": "text"
+ },
+ {
+  "slug": "prior_parameters",
+  "label": "Table S1",
+  "title": "Prior parameters",
+  "kind": "text"
+ },
+ {
+  "slug": "mechanisms",
+  "label": "Note S2",
+  "title": "Mechanisms and algorithm",
+  "kind": "text"
+ },
+ {
+  "slug": "prior_vs_real",
+  "label": "Table S2",
+  "title": "Prior and real cells",
+  "kind": "text"
+ },
+ {
+  "slug": "training",
+  "label": "Table S3 and Fig. S1",
+  "title": "Settings, use cases and training",
+  "kind": "figure"
+ },
+ {
+  "slug": "identifiability",
+  "label": "Note S3",
+  "title": "Identifiability of the use cases",
+  "kind": "text"
+ },
+ {
+  "slug": "same_information",
+  "label": "Fig. S3",
+  "title": "Same information, several futures",
+  "kind": "figure"
+ },
+ {
+  "slug": "virtual_cells",
+  "label": "Fig. S2 and Table S4",
+  "title": "Virtual-cell interval check",
+  "kind": "figure"
+ },
+ {
+  "slug": "robustness",
+  "label": "Table S5",
+  "title": "Results by use case, from 10 and 100 EFC, and robustness",
+  "kind": "text"
+ },
+ {
+  "slug": "point_pull",
+  "label": "Fig. S4",
+  "title": "Point predictions pulled to the middle",
+  "kind": "figure"
+ },
+ {
+  "slug": "information_by_use_case",
+  "label": "Fig. S5",
+  "title": "Information response and overconfidence by use case",
+  "kind": "figure",
+  "views": [
+   {
+    "tag": "current",
+    "page": "fig8",
+    "query": "?print=1&uc=current"
+   },
+   {
+    "tag": "temperature",
+    "page": "fig8",
+    "query": "?print=1&uc=temperature"
+   }
+  ]
+ },
+ {
+  "slug": "stability",
+  "label": "Fig. S6",
+  "title": "Stability of the forecast",
+  "kind": "figure",
+  "views": [
+   {
+    "tag": "instability",
+    "page": "fig8",
+    "query": "?print=1&page=instab"
+   }
+  ]
+ }
+]

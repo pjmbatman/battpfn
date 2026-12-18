@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- ESI Fig. S2 Interval check on held-out virtual cells. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. S2 Interval check on held-out virtual cells.</title>
+<link rel="stylesheet" href="../kit/head.css">
+</head>
+<body>
+<div id="wrap"><div id="fig"></div><div id="tip"></div></div><pre id="check"></pre>
+<script type="module">
+import { PT, LW, T, f, lin, linTicks, marker, polyline, whisker, hit, scaffold, frameAxes, yTicks, grid, yLabel, TL,
+         tickLab, xTicks, KSH, refLine, LEG, legendBand } from "../kit/lib.js";
+await document.fonts.ready;
+const D = await (await fetch("data.json")).json();
+const V = D.views.h10.s0;
+const REF = [["syn_c1", "Same design, same test condition", KSH[4]],
+             ["syn_c2", "Same design, other test condition", KSH[2]],
+             ["syn_c3", "Same material, other design", KSH[0]]];
+const W = 171, ML = 2.0, MR = 169.0, TA = 4.6;
+const PY0 = 11.4, PS = 40.0, PY1 = PY0 + PS;
+const PG = (MR - 3.0 - (ML + 11.2) - 3 * PS) / 2, PX = [0, 1, 2].map(i => ML + 11.2 + i * (PS + PG));
+const XT = PY1 + 7.2, LGY = XT + 8.4, H = +(LGY + 3.6 + 3.6 + 2.6).toFixed(1);
+const F = scaffold(W, H);
+const LV = ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"];
+const pc = v => v.toFixed(3);
+
+const rel = (i, k, ttl, lt) => {
+  const x0 = PX[i], x1 = x0 + PS, X = lin(0, 1, x0, x1), Y = lin(0, 1, PY1, PY0);
+  F.out += `<g class="pair">${F.title(x0 - 11.2, TA, lt, ttl)}</g>`;
+  let s = frameAxes(x0, x1, PY0, PY1) + yTicks(x0, Y, [0, 0.5, 1], v => v === 0 ? "0" : v === 1 ? "1" : "0.5", [0.25, 0.75]);
+  s += refLine(X(0) + LW.axis, Y(0), X(1), Y(1));
+  s += [0, 0.5, 1].map(v => `<path d="M${f(X(v))},${f(PY1)}v${TL}" stroke="#000" stroke-width="${f(LW.axis)}"/>` + (v === 0 ? "" : T(X(v), PY1 + TL + 2.6, v === 1 ? "1" : "0.5", { anchor: "middle" }))).join("");
+  s += [0.25, 0.75].map(v => `<path d="M${f(X(v))},${f(PY1)}v${TL * 0.55}" stroke="#000" stroke-width="${f(LW.axis * 0.8)}"/>`).join("");
+  let top = "";
+  for (const [c, name, col] of REF) {
+    const r = V[c][k].reliab_eol;
+    s += polyline(LV.map(l => [X(+l), Y(r[l])]), col, { w: 0.75 * PT });
+    LV.forEach(l => { top += marker("circle", X(+l), Y(r[l]), col, true, 0.95);
+      F.hits += hit(X(+l), Y(r[l]), `<b>BattPFN</b>, <i>k</i> = ${k}, <i>h</i> = 10 EFC · ${name.toLowerCase()}<br>predicted EOL quantile ${l}: observed fraction below ${pc(r[l])}`, 0.75); });
+  }
+  F.out += s + top + T((x0 + x1) / 2, XT, "Nominal level", { anchor: "middle" }) + yLabel(x0 - 6.4, PY0, PY1, "Observed");
+};
+rel(0, "0", "No reference cells", "a");
+rel(1, "2", "Two reference cells", "b");
+
+{
+  const x0 = PX[2], x1 = x0 + PS, KS = ["0", "1", "2", "4"], XK = k => x0 + 2.0 + KS.indexOf(k) / (KS.length - 1) * (PS - 4.0);
+  const d0 = 0.6, d1 = 1.0, Y = lin(d0, d1, PY1, PY0), tk = linTicks(d0, d1, 0.1), mn = linTicks(d0, d1, 0.05).filter(v => !tk.some(t => Math.abs(t - v) < 1e-9));
+  F.out += `<g class="pair">${F.title(x0 - 11.2, TA, "c", "Coverage of the 80% EOL interval")}</g>`;
+  let s = grid(x0, x1, Y, tk) + frameAxes(x0, x1, PY0, PY1) + yTicks(x0, Y, tk, tickLab, mn);
+  s += KS.map(k => `<path d="M${f(XK(k))},${f(PY1)}v0.7" stroke="#000" stroke-width="${f(LW.axis)}"/>` + T(XK(k), PY1 + 3.3, k, { anchor: "middle" })).join("");
+  s += refLine(x0 + LW.axis, Y(0.8), x1, Y(0.8));
+  let back = "", top = "";
+  REF.forEach(([c, name, col], j) => { const dx = (j - 1) * 0.9;
+    const pts = KS.map(k => [XK(k) + dx, Y(V[c][k].eol_cov80.est)]);
+    back += polyline(pts, col);
+    KS.forEach((k, i) => { const b = V[c][k].eol_cov80;
+      back += whisker(pts[i][0], Y(Math.max(b.lo, d0)), Y(Math.min(b.hi, d1)), col);
+      top += marker("circle", pts[i][0], pts[i][1], col, true, 1.1);
+      F.hits += hit(pts[i][0], pts[i][1], `<b>BattPFN</b>, <i>k</i> = ${k}, <i>h</i> = 10 EFC · ${name.toLowerCase()}<br>coverage of the 80% EOL interval ${b.est.toFixed(3)} [95% CI ${b.lo.toFixed(3)}–${b.hi.toFixed(3)}]` +
+        `<br>${b.nG} designs · ${b.nC} prediction tasks`, 0.8); }); });
+  F.out += s + back + top + T((x0 + x1) / 2, XT, "Reference cells, $k$", { anchor: "middle" }) + yLabel(x0 - 7.6, PY0, PY1, "Coverage");
+}
+
+F.out += legendBand([...REF.map(([c, name, col]) => ({ label: name, draw: LEG.lineMk(col, "circle", true) })),
+                     { label: "Exact agreement", draw: LEG.ref() }, { label: "95% CI", draw: LEG.ci() }], ML, MR, LGY, { rows: 2, maxGap: 6.0 });
+F.finish();
+</script></body></html>

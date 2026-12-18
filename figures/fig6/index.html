@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<!-- Fig. 6 Uncertainty and information. Rendered by scripts/07_make_figures.py. -->
+<html><head><meta charset="utf-8"><title>Fig. 6 Uncertainty and information.</title>
+<style>
+ body{margin:0;padding:16px;background:#fff;font-family:"Liberation Sans",Arial,sans-serif}
+ #wrap{position:relative;width:171mm}
+ #fig svg{width:171mm;height:auto;display:block}
+ #tip{position:absolute;pointer-events:none;background:#fff;border:0.5px solid #333;border-radius:4px;padding:3px 6px;font:11px "Liberation Sans",Arial,sans-serif;color:#000;display:none;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.15);line-height:1.35}
+ .hit{cursor:crosshair}
+ #check{font:11px monospace;white-space:pre-wrap}
+</style></head>
+<body>
+<div id="wrap"><div id="fig"></div><div id="tip"></div></div><pre id="check"></pre>
+<script type="module">
+import * as THREE from "../common/vendor/three.module.min.js";
+import { PT, LW, METHOD, T, f, lin, logs, logTicks, logMinor, linTicks, marker, polyline, band, hit, scaffold, TL, frameAxes, yTicks, yLabel, textWidth } from "./lib.js";
+import * as ST from "../common/status.js";
+
+const QS = new URLSearchParams(location.search); const FIG_H = QS.get("h") === "10" ? 10 : 100;
+const SRC = QS.get("data") || "data.json";
+const D = await (await fetch(SRC)).json();
+const AX = null;
+const META = D.meta, EX = D.example, NOM = META.nominal, EOLS = EX.eol_soh, BINS = META.soh_bins;
+const Q = EX.query, REFS = EX.refs, KS = EX.ks.slice().sort((a, b) => a - b);
+const HS = [...new Set(EX.grid.map(e => e.h))].sort((a, b) => a - b);
+const G = (k, h) => EX.grid.find(e => e.k === k && e.h === h);
+const HK = META.by_h_k.slice().sort((a, b) => a - b);
+const stip = r => ST.tip(r).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+const fmt = (v, d = 4) => v == null ? "–" : (+v).toFixed(d);
+const pct = v => Math.round(v * 100) + "%";
+const ord = v => { const n = Math.round(v), s = (n % 100 >= 11 && n % 100 <= 13) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"); return n + s; };
+const efcs = v => Math.round(v).toLocaleString("en-US");
+const CHEM = { LFP: "#C8962E", NMC: "#2F6DB5", NCA: "#2BA37A", LCO: "#B5539A", Na: "#E0662F" };
+const chemCol = fam => CHEM[fam] || CHEM[String(fam).split("-")[0]] || "#888";
+const famName = fam => fam === "Na" ? "Na-ion" : fam;
+const MLAB = META.method_label || "BattPFN";
+const BAND = METHOD["BattPFN"].band, COL = METHOD["BattPFN"].col, DASH = "1.1 0.7";
+const REFC = "#9aa3ad";
+const KSH = ["#A9C4E8", "#7FA6DA", "#5585C6", "#2F69B5", "#174A8F"];
+const KP = KS.filter(k => k > 0), KCOL = k => k === 0 ? REFC : KSH[Math.max(0, KSH.length - KP.length + KP.indexOf(k))];
+
+const W = 171, ML = 2.0, MR = 168.6;
+const TTL = 4.4, HDR_Y = 10.4;
+const NK = KS.length, XA0 = 27.0, AR = MR - 1.0, CG = 3.4, CW = (AR - XA0 - (NK - 1) * CG) / NK, XC = i => XA0 + i * (CW + CG);
+const MP = { y0: 12.6, h: 14.0 }; MP.y1 = MP.y0 + MP.h;
+const RHDR = MP.y1 + 5.6;
+const ROWG = 7.4, base = i => RHDR + 6.6 + i * ROWG;
+const RY1 = base(HS.length - 1) + 2.2;
+const XT_Y = RY1 + TL + 6.2;
+const LEG_Y = XT_Y + 5.2;
+const R2 = +(LEG_Y + 7.6).toFixed(2);
+const NGH = D.gmeta.h.length, NGK = D.gmeta.k.length;
+const PH0 = R2 + 8.6, CELLW = 33.0 / NGK, CELLH = 4 * 5.4 / NGH, PH1 = PH0 + NGH * CELLH;
+const H1X = 18.0, H2X = H1X + NGK * CELLW + 9.0;
+const C1X0 = 106.0, C1X1 = 129.0, C2X0 = 143.0, C2X1 = 166.0;
+const XT2 = PH1 + TL + 6.6;
+const HCOL = XA0 - 14.0, SCOL = XA0 - 1.8;
+const H = +(XT2 + 2.4).toFixed(1);
+const F = scaffold(W, H);
+
+const NICE = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+const niceUp = v => { const p = 10 ** Math.floor(Math.log10(v)); return NICE.map(m => m * p).find(x => x >= v - 1e-9); };
+const ends = [Q.efc[Q.efc.length - 1], ...EX.grid.map(e => e.k === 0 ? e.eol.q50 : e.eol.q90)];
+const XRAW = Q.eol != null ? 1.9 * Q.eol : Math.max(...ends) * 1.08;
+const XMAX = niceUp(XRAW);
+const XSTEP = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(L => XMAX / L <= 3 + 1e-9);
+const XT = linTicks(0, XMAX, XSTEP / 2), XTL = v => Math.abs(v / XSTEP - Math.round(v / XSTEP)) < 1e-9;
+const YMIN = +(EOLS - 0.04).toFixed(2), YMAX = Math.max(1.0, ...Q.soh) + 0.006;
+const YT = linTicks(Math.ceil(YMIN * 10) / 10, YMAX, 0.1);
+const SOH_AT = (E, S, t) => { for (let i = 1; i < E.length; i++) if (E[i] >= t) { const w = (t - E[i - 1]) / (E[i] - E[i - 1]); return S[i - 1] + w * (S[i] - S[i - 1]); } return S[S.length - 1]; };
+const pathXY = (xs, ys, X, Y) => xs.map((x, i) => `${i ? "L" : "M"}${f(X(x))},${f(Y(ys[i]))}`).join("");
+const inAxes = (E, S, ymin, xmax) => { const e = [], v = []; for (let j = 0; j < E.length; j++) {
+  if (S[j] >= ymin && E[j] <= xmax) { e.push(E[j]); v.push(S[j]); continue; }
+  if (j > 0) { const wy = S[j] < ymin ? (S[j - 1] - ymin) / (S[j - 1] - S[j]) : 1, wx = E[j] > xmax ? (xmax - E[j - 1]) / (E[j] - E[j - 1]) : 1, w = Math.min(wy, wx);
+    e.push(E[j - 1] + w * (E[j] - E[j - 1])); v.push(S[j - 1] + w * (S[j] - S[j - 1])); } break; } return [e, v]; };
+const cutAt = (t, v, thr) => { const ts = [], vs = []; for (let j = 0; j < t.length; j++) { if (v[j] >= thr) { ts.push(t[j]); vs.push(v[j]); continue; }
+  if (j > 0) { const w = (v[j - 1] - thr) / (v[j - 1] - v[j]); ts.push(t[j - 1] + w * (t[j] - t[j - 1])); vs.push(thr); } break; } return [ts, vs]; };
+let clipN = 0;
+const clip = (x0, y0, x1, y1) => { const id = `cp${clipN++}`; F.defs += `<clipPath id="${id}"><rect x="${f(x0)}" y="${f(y0)}" width="${f(x1 - x0)}" height="${f(y1 - y0)}"/></clipPath>`; return id; };
+const vdash = (x, y0, y1, c = "#000") => `<path d="M${f(x)},${f(y0)}V${f(y1)}" stroke="${c}" stroke-width="${f(0.6 * PT)}" stroke-dasharray="1.0 0.7"/>`;
+const END_OK = (textWidth(XMAX.toLocaleString("en-US")) + textWidth("0")) / 2 + 1.5 < CG;
+const xAxisTicks = (X, py1, labels) => XT.map(v => `<path d="M${f(X(v))},${f(py1)}v${XTL(v) ? TL : TL * 0.6}" stroke="#000" stroke-width="${f(LW.axis)}"/>` +
+  (labels && XTL(v) && (v < XMAX - 1e-9 || END_OK) ? T(X(v), py1 + TL + 2.6, v.toLocaleString("en-US"), { anchor: "middle" }) : "")).join("");
+const clipMark = (x, y) => `<path class="clipmark" d="M${f(x + 0.25)},${f(y - 0.6)}L${f(x + 0.95)},${f(y)}L${f(x + 0.25)},${f(y + 0.6)}" fill="none" stroke="${COL}" stroke-width="${f(0.6 * PT)}" stroke-linejoin="round"/>`;
+const thick = 1.4 * PT, fut = { w: 0.75 * PT, dash: "0.25 0.75" };
+const eolC = (x, y) => `<circle class="mk" cx="${f(x)}" cy="${f(y)}" r="0.55" fill="#fff" stroke="#000" stroke-width="${f(0.6 * PT)}"/>`;
+const epTip = e => `<b>${MLAB}</b>, <i>k</i> = ${e.k} (${e.ctx.join(", ")})<br>prediction start <i>h</i> = ${efcs(e.h)} EFC, SOH(<i>h</i>) ${e.anchor.toFixed(3)}<br>` +
+  `predicted EOL: median ${efcs(e.eol.q50)} EFC, 80% interval ${efcs(e.eol.q10)}–${efcs(e.eol.q90)} (measured ${efcs(Q.eol)})<br>` +
+  `EOL error ${pct(e.metrics.eol_ape)}: ${ord(e.pct.eol_ape)} percentile of ${e.pct.n_eol} records<br>` +
+  `SOH MAE ${fmt(e.metrics.pfn_mae)}: ${ord(e.pct.mae)} percentile of ${e.pct.n_mae} · 80% width ${fmt(e.metrics.width80)} · coverage ${fmt(e.metrics.cov80, 2)}<br>` +
+  `P(EOL &gt; ${efcs(XMAX)} EFC) ${pct(Math.max(0, e.eol.p_beyond))}` + stip([e, e.pct]);
+
+F.out += `<g class="pair">${F.title(ML, TTL, "a", "One query cell: own record and reference cells")}</g>`;
+F.hits += hit(ML + 30, TTL - 0.8, `<b>Example cell</b> ${Q.name} (${famName(EX.design.family)})`, 1.6);
+const YM = lin(YMIN, YMAX, MP.y1, MP.y0);
+const dmax = Math.max(...EX.grid.map(e => Math.max(...e.eol.dens)), AX ? AX.dmax : 0);
+const RH = ROWG - 0.8;
+KS.forEach((k, i) => {
+  const px0 = XC(i), px1 = px0 + CW, X = lin(0, XMAX, px0, px1), refs = REFS.slice(0, k);
+  { const tw = textWidth(`$k$ = ${k}`), cx = (px0 + px1) / 2, x0 = cx - (tw + 6.2) / 2;
+    F.out += `<g class="own"><path d="M${f(x0)},${f(HDR_Y - 0.85)}H${f(x0 + 5)}" stroke="${KCOL(k)}" stroke-width="${f(LW.data)}"/>${marker("circle", x0 + 2.5, HDR_Y - 0.85, KCOL(k), k !== 0)}${T(x0 + 6.2, HDR_Y, `$k$ = ${k}`)}</g>`; }
+  const e0 = G(k, HS[0]);
+  F.out += frameAxes(px0, px1, MP.y0, MP.y1) + xAxisTicks(X, MP.y1, false) + yTicks(px0, YM, YT, v => v.toFixed(1), [], { labels: i === 0 });
+  let g = `<g clip-path="url(#${clip(px0 + LW.axis, MP.y0 - 0.6, px1, MP.y1 - LW.axis / 2)})">`;
+  g += `<path class="ref" d="M${f(px0)},${f(YM(EOLS))}H${f(px1)}" stroke="#555" stroke-width="${f(0.6 * PT)}" stroke-dasharray="1.4 0.9"/>`;
+  const [tu, hu] = cutAt(e0.t, e0.q90, EOLS), [tm, mu] = cutAt(e0.t, e0.q50, EOLS);
+  const lo = tu.map(x => Math.max(EOLS, SOH_AT(e0.t, e0.q10, x)));
+  g += ST.mark(e0, band(tu.map((x, j) => [X(x), YM(lo[j]), YM(hu[j])]), BAND, 0.62));
+  g += ST.mark(e0, `<path class="dl" d="${pathXY(tm, mu, X, YM)}" fill="none" stroke="${COL}" stroke-width="${f(LW.data)}"/>`);
+  const ih = Q.efc.findIndex(x => x > e0.h), sh = SOH_AT(Q.efc, Q.soh, e0.h);
+  const [qe, qv] = inAxes(Q.efc.slice(ih), Q.soh.slice(ih), YMIN, XMAX);
+  g += ST.mark(Q, `<path class="dl" d="${pathXY([e0.h, ...qe], [sh, ...qv], X, YM)}" fill="none" stroke="#000" stroke-width="${f(fut.w)}" stroke-dasharray="${fut.dash}" stroke-linecap="round"/>`);
+  g += ST.mark(Q, `<path class="dl" d="${pathXY([...Q.efc.slice(0, ih), e0.h], [...Q.soh.slice(0, ih), sh], X, YM)}" fill="none" stroke="#000" stroke-width="${f(thick)}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  if (tu.length && tu[tu.length - 1] > XMAX + 1e-9) { const yc = (YM(Math.max(EOLS, SOH_AT(e0.t, e0.q10, XMAX))) + YM(Math.min(YMAX, SOH_AT(e0.t, e0.q90, XMAX)))) / 2; F.out += clipMark(px1, yc); }
+  F.out += g + `</g>` + vdash(X(e0.h), MP.y0, MP.y1) + ST.mark(Q, eolC(X(Q.eol), YM(EOLS)));
+  F.hits += hit(Math.min(X(e0.eol.q50), px1 - 1), YM(EOLS), epTip(e0));
+  let back = "", rg = `<g clip-path="url(#${clip(px0 + LW.axis, RHDR + 1.5, px1, RY1)})">`;
+  HS.forEach((h, j) => {
+    const e = G(k, h), yb = base(j);
+    if (!e) return;
+    back += `<path d="M${f(px0)},${f(yb)}H${f(px1)}" stroke="#8a96a6" stroke-width="${f(0.45 * PT)}" stroke-dasharray="0.6 0.5"/>`;
+    const pts = e.eol.t.map((t, m) => [X(t), yb - e.eol.dens[m] * RH / dmax]).filter(p => p[0] <= px1 + 2);
+    rg += ST.mark(e, `<path class="bd" d="M${f(pts[0][0])},${f(yb)}${pts.map(p => `L${f(p[0])},${f(p[1])}`).join("")}L${f(pts[pts.length - 1][0])},${f(yb)}Z" fill="${BAND}" fill-opacity="0.82"/>`);
+    rg += ST.mark(e, `<path class="dl" d="${pts.map((p, m) => `${m ? "L" : "M"}${f(p[0])},${f(p[1])}`).join("")}" fill="none" stroke="${COL}" stroke-width="${f(0.75 * PT)}" stroke-linejoin="round"/>`);
+    rg += ST.mark(e, `<path d="M${f(X(e.eol.q10))},${f(yb)}H${f(Math.min(X(e.eol.q90), px1 + 2))}" stroke="${COL}" stroke-width="${f(1.4 * PT)}"/>` +
+      `<path d="M${f(X(e.eol.q50))},${f(yb - 0.75)}V${f(yb + 0.75)}" stroke="${COL}" stroke-width="${f(0.75 * PT)}"/>`);
+    rg += ST.mark(Q, `<path d="M${f(X(0) + LW.axis)},${f(yb)}H${f(X(h))}" stroke="#000" stroke-width="${f(thick)}"/>`);
+    rg += `<path d="M${f(X(h))},${f(yb - 2.0)}V${f(yb + 1.0)}" stroke="#000" stroke-width="${f(0.6 * PT)}" stroke-dasharray="0.6 0.45"/>`;
+    if (e.eol.q90 > XMAX + 1e-9) F.out += ST.mark(e, clipMark(px1, yb - 0.45));
+    F.hits += hit(Math.min(X(e.eol.q50), px1 - 1), yb - 1.2, epTip(e), 1.4);
+  });
+  F.out += back + rg + `</g>`;
+  const xE = X(Q.eol);
+  F.out += vdash(xE, RHDR + 1.6, RY1);
+  HS.forEach((h, j) => { F.out += ST.mark(Q, eolC(xE, base(j))); });
+  if (i === 0) F.out += T(xE, RHDR, "measured EOL", { anchor: "middle" });
+  F.hits += hit(xE, RHDR + 2.6, `Measured EOL of ${Q.name}: ${efcs(Q.eol)} EFC` + stip(Q));
+  F.out += `<path d="M${f(px0)},${f(RY1)}H${f(px1)}" stroke="#000" stroke-width="${f(LW.axis)}"/>` + xAxisTicks(X, RY1, true);
+});
+F.out += yLabel(XA0 - 7.0, MP.y0, MP.y1, "SOH");
+F.out += T(XC(Math.floor(NK / 2)) + CW / 2 * (NK % 2 ? 1 : 0), XT_Y, "Cycles (EFC)", { anchor: "middle" });
+F.out += T(HCOL, RHDR, "$h$ (EFC)", { anchor: "end" }) + T(SCOL, RHDR, "SOH($h$)", { anchor: "end" });
+HS.forEach((h, j) => { const e = G(KS[0], h); F.out += T(HCOL, base(j) + 0.85, efcs(h), { anchor: "end" }) + T(SCOL, base(j) + 0.85, e.anchor.toFixed(2), { anchor: "end" }); });
+
+[LEG_Y].forEach((y, row) => {
+  let sw = 5; const items = [
+    { label: "Measured up to $h$", draw: x => `<path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="#000" stroke-width="${f(thick)}" stroke-linecap="round"/>` },
+    { label: "Measured after $h$", draw: x => `<path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="#000" stroke-width="${f(fut.w)}" stroke-dasharray="${fut.dash}" stroke-linecap="round"/>` },
+    { label: `${MLAB}, 80% interval`, draw: x => `<rect x="${f(x)}" y="${f(y - 0.95)}" width="${sw}" height="1.9" rx="0.35" fill="${BAND}" fill-opacity="0.62"/><path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="${COL}" stroke-width="${f(LW.data)}"/>` },
+    { label: "Predicted EOL", draw: x => `<path d="M${f(x)},${f(y + 0.9)}C${f(x + 0.32 * sw)},${f(y + 0.9)} ${f(x + 0.34 * sw)},${f(y - 1.2)} ${f(x + sw / 2)},${f(y - 1.2)}S${f(x + 0.68 * sw)},${f(y + 0.9)} ${f(x + sw)},${f(y + 0.9)}Z" fill="${BAND}" fill-opacity="0.82" stroke="${COL}" stroke-width="${f(0.75 * PT)}"/>` },
+    { label: "Measured EOL", draw: x => `<path d="M${f(x)},${f(y)}H${f(x + sw)}" stroke="#555" stroke-width="${f(0.6 * PT)}" stroke-dasharray="1.4 0.9"/>${eolC(x + sw / 2, y)}` },
+    { label: "Prediction start $h$", draw: x => `<path d="M${f(x + sw / 2)},${f(y - 1.3)}V${f(y + 1.3)}" stroke="#000" stroke-width="${f(0.6 * PT)}" stroke-dasharray="1.0 0.7"/>` },
+  ];
+  const it = items;
+  const tg = 1.0, wid = it.map(o => textWidth(o.label)), ink = wid.reduce((s, w) => s + sw + tg + w, 0), gap = 3.0;
+  let x = (ML + AR) / 2 - (ink + gap * (it.length - 1)) / 2;
+  it.forEach((o, i) => { F.out += `<g class="own">${o.draw(x)}${T(x + sw + tg, y + 0.85, o.label)}</g>`; x += sw + tg + wid[i] + gap; });
+});
+
+
+
+const GH = D.gmeta.h, GK = D.gmeta.k, GB_ = D.b.grid, REL = D.c;
+const mix = (a, b, t) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)); const A_ = p(a), B_ = p(b);
+  return "#" + A_.map((v, i) => Math.round(v + (B_[i] - v) * Math.max(0, Math.min(1, t))).toString(16).padStart(2, "0")).join(""); };
+const lumi = c => { const p = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255); return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; };
+const W0 = 1.8, W1 = 25;
+const wCol = v => mix("#EEF3FA", "#174A8F", Math.log(v / W0) / Math.log(W1 / W0));
+const CR0 = 0.1, CR1 = 0.6, sCol = v => mix("#EEF3FA", "#174A8F", (v - CR0) / (CR1 - CR0));
+const NAMES = D.gmeta.case_short;
+const cellTip = (g, col) => { const v = g[col], w = col === "eol_w80";
+  return `<b>BattPFN</b> · own record to <i>h</i> = ${g.h} EFC, <i>k</i> = ${g.k}<br>${w ? "80% lifetime range, EOL<sub>90</sub>/EOL<sub>10</sub> (ratio of the 90th to the 10th percentile of the predicted EOL)" : "log end-of-life CRPS (CRPS of the predicted ln EOL distribution against the measured ln EOL; cells with a measured EOL after <i>h</i>)"}: ` +
+    `${w ? v.est.toFixed(2) : fmt(v.est)} [95% CI ${w ? v.lo.toFixed(2) : fmt(v.lo)}–${w ? v.hi.toFixed(2) : fmt(v.hi)}]` +
+    `<br>per use case (${NAMES.join(" / ")}): ${v.per_case.map(x => w ? (+x).toFixed(2) : fmt(x)).join(" / ")}` +
+    `<br>${(w ? g.n_rows : g.n_rows_eol).toLocaleString("en-US")} episodes · ${g.n_cells} query cells · ${g.n_designs} designs · four use cases with equal weight; same query cells in every cell of the grid` + stip(D.b); };
+function heat(x0, col, title, colour, txt) {
+  F.out += T(x0, PH0 - 3.4, title);
+  GH.forEach((h, i) => GK.forEach((k, j) => {
+    const g = GB_[`${h}|${k}`], v = g[col].est, c = colour(v), cx = x0 + j * CELLW, cy = PH0 + i * CELLH;
+    F.out += ST.mark(D.b, `<rect x="${f(cx)}" y="${f(cy)}" width="${f(CELLW)}" height="${f(CELLH)}" fill="${c}" stroke="#fff" stroke-width="${f(0.6 * PT)}"/>`);
+    F.out += T(cx + CELLW / 2, cy + CELLH / 2 + 0.85, txt(v), { anchor: "middle", fill: lumi(c) < 0.45 ? "#fff" : "#000" });
+    F.hits += hit(cx + CELLW / 2, cy + CELLH / 2, cellTip(g, col), 2.4);
+  }));
+  GH.forEach((h, i) => { F.out += T(x0 - 1.2, PH0 + (i + 0.5) * CELLH + 0.85, String(h), { anchor: "end" }); });
+  GK.forEach((k, j) => { F.out += T(x0 + (j + 0.5) * CELLW, PH1 + TL + 2.6, String(k), { anchor: "middle" }); });
+  F.out += T(x0 + NGK * CELLW / 2, XT2, "Reference cells, $k$", { anchor: "middle" });
+}
+F.out += `<g class="pair">${F.title(ML, R2, "b", "All query cells")}</g>`;
+heat(H1X, "eol_w80", "80% lifetime range (EOL~90~/EOL~10~)", wCol, v => v.toFixed(1));
+heat(H2X, "crps_eol", "Log-EOL CRPS", sCol, v => v.toFixed(2));
+F.out += yLabel(H1X - 7.4, PH0, PH1, "Own record, $h$ (EFC)");
+
+F.out += `<g class="pair">${F.title(C1X0 - 7.0, R2, "c", "Reliability at every level")}</g>`;
+{
+  const refLine = (x0, y0, x1, y1) => `<path class="ref" d="M${f(x0)},${f(y0)}L${f(x1)},${f(y1)}" stroke="#8a8f96" stroke-width="${f(LW.axis)}" stroke-dasharray="0.35 0.6"/>`;
+  [[C1X0, C1X1, "rel_soh", "SOH trajectory"], [C2X0, C2X1, "rel_eol", "End of life"]].forEach(([x0, x1, key, title], r) => {
+    const XR = lin(0, 1, x0, x1), YR = lin(0, 1, PH1, PH0);
+    F.out += T(x0, PH0 - 3.4, title);
+    F.out += frameAxes(x0, x1, PH0, PH1) + yTicks(x0, YR, [0, 0.5, 1], v => v === 0 ? "0" : v === 1 ? "1" : "0.5", [0.25, 0.75]);
+    F.out += refLine(XR(0) + LW.axis, YR(0), XR(1), YR(1));
+    F.out += [0, 0.5, 1].map(v => `<path d="M${f(XR(v))},${f(PH1)}v${TL}" stroke="#000" stroke-width="${f(LW.axis)}"/>` + (v === 0 ? "" : T(XR(v), PH1 + TL + 2.6, v === 1 ? "1" : "0.5", { anchor: "middle" }))).join("");
+    const rs = REL[key];
+    F.out += ST.mark(REL, polyline(rs.map(p => [XR(p.nominal), YR(p.cov)]), COL, { w: 0.75 * PT }));
+    rs.forEach(p => { F.out += ST.mark(REL, `<path class="wh" d="M${f(XR(p.nominal))},${f(YR(p.lo))}V${f(YR(p.hi))}" stroke="${COL}" stroke-opacity="0.6" stroke-width="${f(0.5 * PT)}"/>`) + ST.mark(REL, marker("circle", XR(p.nominal), YR(p.cov), COL, true, 0.95));
+      F.hits += hit(XR(p.nominal), YR(p.cov), `<b>BattPFN</b>, <i>k</i> = 2, <i>h</i> = 10 EFC · nominal ${Math.round(100 * p.nominal)}% central interval<br>observed ${fmt(p.cov)} [95% CI ${fmt(p.lo)}–${fmt(p.hi)}]` +
+        `<br>${p.n_rows.toLocaleString("en-US")} episodes · ${p.n_cells} query cells · four use cases with equal weight` + stip(REL), 0.75); });
+    F.out += T((x0 + x1) / 2, XT2, "Nominal level", { anchor: "middle" });
+  });
+  F.out += yLabel(C1X0 - 6.4, PH0, PH1, "Observed");
+  F.out += T(C2X1, R2, "$h$ = 10 EFC, $k$ = 2", { anchor: "end" });
+}
+
+
+F.finish();
+ST.apply(document.querySelector("#fig svg")); ST.key(D, document.getElementById("wrap"));
+if (!/HeadlessChrome/.test(navigator.userAgent)) console.log(document.getElementById("check").textContent);
+</script>
+</body></html>
